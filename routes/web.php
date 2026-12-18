@@ -687,3 +687,30 @@ Route::middleware([
     '/agenda/{appointment}/finalizar',
     [AppointmentController::class, 'complete']
 )->name('appointments.complete');
+/*
+|--------------------------------------------------------------------------
+| Anamnese clínica
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:medical_records.update',
+])->put(
+    '/atendimentos-clinicos/{encounter}/anamnese',
+    [\App\Http\Controllers\MedicalAnamnesisController::class, 'update']
+)->name('medical-anamnesis.update');
+
+/*
+|--------------------------------------------------------------------------
+| Acolhimento de Enfermagem
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:medical_records.create',
+])->post(
+    '/pacientes/{patient}/acolhimentos',
+    [\App\Http\Controllers\NursingAssessmentController::class, 'store']
+)->name('nursing.store');

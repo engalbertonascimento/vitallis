@@ -25,6 +25,11 @@
             'visible' => $tabs['encounters'] ?? false,
         ],
 
+        'nursing' => [
+            'label' => 'Acolhimento',
+            'visible' => $tabs['nursing'] ?? false,
+        ],
+
         'evolutions' => [
             'label' => 'Evoluções',
             'visible' => $tabs['evolutions'] ?? false,
@@ -79,6 +84,9 @@
 
         'encounters' =>
             'patients.record.encounters',
+
+        'nursing' =>
+            'patients.record.nursing',
 
         'evolutions' =>
             'patients.record.evolutions',

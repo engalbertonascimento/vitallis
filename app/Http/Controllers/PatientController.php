@@ -447,10 +447,12 @@ class PatientController extends Controller
             ->when(
                 $context !== null,
                 function ($query) use ($context) {
-                    $query->where(
-                        'network_id',
-                        $context->network_id
-                    );
+                    $query
+                        ->where('network_id', $context->network_id)
+                        ->where('unit_id', $context->unit_id);
+                },
+                function ($query) {
+                    $query->whereRaw('1 = 0');
                 }
             )
             ->orderByDesc('started_at')
@@ -468,6 +470,10 @@ class PatientController extends Controller
             'registration' => true,
 
             'encounters' => $user->hasPermission(
+                'medical_records.view'
+            ),
+
+            'nursing' => $user->hasPermission(
                 'medical_records.view'
             ),
 
