@@ -15,16 +15,6 @@
             'visible' => true,
         ],
 
-        'registration' => [
-            'label' => 'Ficha',
-            'visible' => true,
-        ],
-
-        'encounters' => [
-            'label' => 'Atendimentos',
-            'visible' => $tabs['encounters'] ?? false,
-        ],
-
         'nursing' => [
             'label' => 'Acolhimento',
             'visible' => $tabs['nursing'] ?? false,
@@ -33,11 +23,6 @@
         'evolutions' => [
             'label' => 'Evoluções',
             'visible' => $tabs['evolutions'] ?? false,
-        ],
-
-        'diagnoses' => [
-            'label' => 'Diagnósticos',
-            'visible' => $tabs['diagnoses'] ?? false,
         ],
 
         'prescriptions' => [
@@ -55,9 +40,19 @@
             'visible' => $tabs['scales'] ?? false,
         ],
 
+        'diagnoses' => [
+            'label' => 'Diagnósticos',
+            'visible' => $tabs['diagnoses'] ?? false,
+        ],
+
         'documents' => [
             'label' => 'Documentos',
             'visible' => $tabs['documents'] ?? false,
+        ],
+
+        'registration' => [
+            'label' => 'Fichas',
+            'visible' => true,
         ],
 
         'discharge' => [
@@ -118,295 +113,88 @@
 <div class="space-y-6">
 
     {{-- =========================================================
-         CABEÇALHO FIXO DO PACIENTE
+         CABEÇALHO HORIZONTAL DO PACIENTE
     ========================================================== --}}
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    @php
+        $patientAge = $patient->birth_date
+            ? $patient->birth_date->age
+            : null;
 
-        <div class="flex flex-col gap-6 p-6 xl:flex-row xl:items-center xl:justify-between">
+        $activeProfessional = $activeAppointment?->professional?->name;
 
-            <div class="min-w-0">
+        $activeRoom = $activeAppointment
+            ?->schedule
+            ?->serviceLocation
+            ?->name;
+    @endphp
 
-                <div class="flex flex-wrap items-center gap-3">
+    <section class="w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
-                    <h1 class="text-2xl font-semibold text-slate-900">
-                        {{ $displayName }}
-                    </h1>
+        <div class="flex w-full items-center gap-6 overflow-x-auto whitespace-nowrap px-5 py-4">
 
+            {{-- Nome --}}
+            <span class="shrink-0 text-base font-bold text-slate-900">
+                {{ $displayName }}
+            </span>
 
-                    @if(! $patient->active)
+            {{-- Status --}}
+            @if(! $patient->active)
+                <span class="shrink-0 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                    Inativo
+                </span>
+            @elseif($activeAppointment)
+                <span class="shrink-0 rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">
+                    Em atendimento
+                </span>
+            @else
+                <span class="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                    Ativo
+                </span>
+            @endif
 
-                        <span class="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
-                            Cadastro inativo
-                        </span>
+            {{-- Informações --}}
+            @foreach([
+                'ID' => '#' . $patient->id,
+                'Idade' => $patientAge !== null ? $patientAge . ' anos' : 'N/I',
+                'CPF' => $patient->cpf ?: 'N/I',
+                'CNS' => $patient->cns ?: 'N/I',
+                'Sexo' => $patient->sex ?: 'N/I',
+                'Profissional' => $activeProfessional ?: 'Sem atendimento',
+                'Consultório' => $activeRoom ?: 'N/I',
+            ] as $label => $value)
 
-                    @endif
+                <div class="flex shrink-0 items-center gap-1.5 border-l border-slate-200 pl-5 text-xs">
 
+                    <span class="font-semibold text-slate-500">
+                        {{ $label }}:
+                    </span>
 
-                    @if($activeAppointment)
-
-                        <span class="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800">
-                            Em atendimento
-                        </span>
-
-                    @endif
-
-                </div>
-
-
-                @if(
-                    $patient->social_name
-                    && $patient->social_name !== $patient->name
-                )
-
-                    <p class="mt-1 text-sm text-slate-500">
-                        Nome civil: {{ $patient->name }}
-                    </p>
-
-                @endif
-
-
-                <div class="mt-5 flex flex-wrap gap-x-8 gap-y-4 text-sm">
-
-                    {{-- Nascimento --}}
-                    <div>
-
-                        <p class="text-xs uppercase tracking-wide text-slate-400">
-                            Nascimento
-                        </p>
-
-                        <p class="mt-1 font-medium text-slate-700">
-                            {{ $patient->birth_date?->format('d/m/Y') ?? 'Não informado' }}
-                        </p>
-
-                    </div>
-
-
-                    {{-- CPF --}}
-                    <div>
-
-                        <p class="text-xs uppercase tracking-wide text-slate-400">
-                            CPF
-                        </p>
-
-                        <p class="mt-1 font-medium text-slate-700">
-                            {{ $patient->cpf ?: 'Não informado' }}
-                        </p>
-
-                    </div>
-
-
-                    {{-- CNS --}}
-                    <div>
-
-                        <p class="text-xs uppercase tracking-wide text-slate-400">
-                            CNS
-                        </p>
-
-                        <p class="mt-1 font-medium text-slate-700">
-                            {{ $patient->cns ?: 'Não informado' }}
-                        </p>
-
-                    </div>
-
-
-                    {{-- Sexo --}}
-                    <div>
-
-                        <p class="text-xs uppercase tracking-wide text-slate-400">
-                            Sexo
-                        </p>
-
-                        <p class="mt-1 font-medium text-slate-700">
-                            {{ $patient->sex ?: 'Não informado' }}
-                        </p>
-
-                    </div>
-
-
-                    {{-- Telefone --}}
-                    <div>
-
-                        <p class="text-xs uppercase tracking-wide text-slate-400">
-                            Telefone
-                        </p>
-
-                        <p class="mt-1 font-medium text-slate-700">
-                            {{
-                                $patient->mobile_phone
-                                ?: (
-                                    $patient->phone
-                                    ?: 'Não informado'
-                                )
-                            }}
-                        </p>
-
-                    </div>
-
-
-                    {{-- E-mail --}}
-                    <div>
-
-                        <p class="text-xs uppercase tracking-wide text-slate-400">
-                            E-mail
-                        </p>
-
-                        <p class="mt-1 font-medium text-slate-700">
-                            {{ $patient->email ?: 'Não informado' }}
-                        </p>
-
-                    </div>
+                    <span class="font-medium text-slate-900">
+                        {{ $value }}
+                    </span>
 
                 </div>
 
-            </div>
+            @endforeach
 
-
-            {{-- Modo do prontuário --}}
-            <div class="shrink-0">
+            {{-- Modo --}}
+            <div class="ml-auto shrink-0 border-l border-slate-200 pl-5">
 
                 @if($canEditClinicalRecord)
-
-                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600">
-                            Prontuário
-                        </p>
-
-                        <p class="mt-1 font-semibold text-emerald-900">
-                            Edição clínica permitida
-                        </p>
-
-                        @if($isResponsibleProfessional)
-
-                            <p class="mt-1 max-w-xs text-xs text-emerald-700">
-                                Você é o profissional responsável pelo atendimento em andamento.
-                            </p>
-
-                        @elseif($canSupervise)
-
-                            <p class="mt-1 max-w-xs text-xs text-emerald-700">
-                                Acesso autorizado por supervisão clínica.
-                            </p>
-
-                        @elseif($canWriteOutsideEncounter)
-
-                            <p class="mt-1 max-w-xs text-xs text-emerald-700">
-                                Alteração fora do período de atendimento autorizada.
-                            </p>
-
-                        @endif
-
-                    </div>
-
+                    <span title="Edição clínica permitida"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                        ✎
+                    </span>
                 @else
-
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-4">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                            Prontuário
-                        </p>
-
-                        <p class="mt-1 font-semibold text-slate-700">
-                            Modo consulta
-                        </p>
-
-                        <p class="mt-1 max-w-xs text-xs text-slate-500">
-                            As informações clínicas estão disponíveis somente para visualização.
-                        </p>
-
-                    </div>
-
+                    <span title="Modo visualização"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                        👁
+                    </span>
                 @endif
 
             </div>
 
         </div>
-
-
-        {{-- =====================================================
-             ATENDIMENTO EM ANDAMENTO
-        ====================================================== --}}
-        @if($activeAppointment)
-
-            <div class="border-t border-violet-200 bg-violet-50 px-6 py-4">
-
-                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-
-                    <div>
-
-                        <p class="text-xs font-bold uppercase tracking-wide text-violet-600">
-                            Atendimento em andamento
-                        </p>
-
-                        <p class="mt-1 font-semibold text-violet-950">
-
-                            {{
-                                $activeAppointment
-                                    ->schedule
-                                    ?->specialtyRelation
-                                    ?->name
-                                ?? 'Especialidade não informada'
-                            }}
-
-                            <span class="mx-1 text-violet-300">
-                                •
-                            </span>
-
-                            {{ $activeAppointment->starts_at->format('d/m/Y H:i') }}
-
-
-                            @if(
-                                $activeAppointment
-                                    ->schedule
-                                    ?->serviceLocation
-                            )
-
-                                <span class="mx-1 text-violet-300">
-                                    •
-                                </span>
-
-                                {{
-                                    $activeAppointment
-                                        ->schedule
-                                        ->serviceLocation
-                                        ->name
-                                }}
-
-                            @endif
-
-                        </p>
-
-
-                        @if($activeAppointment->professional)
-
-                            <p class="mt-1 text-sm text-violet-700">
-                                {{ $activeAppointment->professional->name }}
-                            </p>
-
-                        @endif
-
-                    </div>
-
-
-                    @if($isResponsibleProfessional)
-
-                        <span class="w-fit rounded-full bg-violet-700 px-4 py-2 text-xs font-bold text-white">
-                            Atendimento atual
-                        </span>
-
-                    @elseif($canSupervise)
-
-                        <span class="w-fit rounded-full bg-white px-4 py-2 text-xs font-semibold text-violet-700">
-                            Supervisão autorizada
-                        </span>
-
-                    @endif
-
-                </div>
-
-            </div>
-
-        @endif
 
     </section>
 

@@ -714,3 +714,45 @@ Route::middleware([
     '/pacientes/{patient}/acolhimentos',
     [\App\Http\Controllers\NursingAssessmentController::class, 'store']
 )->name('nursing.store');
+
+/*
+|--------------------------------------------------------------------------
+| Evoluções Clínicas
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:medical_records.create',
+])->post(
+    '/atendimentos-clinicos/{encounter}/evolucoes',
+    [\App\Http\Controllers\ClinicalEvolutionController::class, 'store']
+)->name('clinical-evolutions.store');
+
+/*
+|--------------------------------------------------------------------------
+| Prescrições Médicas
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:prescriptions.create',
+])->post(
+    '/atendimentos-clinicos/{encounter}/prescricoes',
+    [\App\Http\Controllers\MedicalPrescriptionController::class, 'store']
+)->name('medical-prescriptions.store');
+
+/*
+|--------------------------------------------------------------------------
+| Impressão de Prescrições
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:prescriptions.view',
+])->get(
+    '/prescricoes/{prescription}/imprimir',
+    [\App\Http\Controllers\PrescriptionPrintController::class, 'show']
+)->name('medical-prescriptions.print');
