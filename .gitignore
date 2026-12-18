@@ -29,3 +29,7 @@ Thumbs.db
 # Backups locais
 *.bak
 *.bak.*
+
+# Backups locais
+*.bak
+*.bak.*
