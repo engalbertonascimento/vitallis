@@ -22,6 +22,9 @@ class UserController extends Controller
         $search = trim((string) $request->get('search'));
 
         $users = User::query()
+            ->where(function ($query) use ($request) {
+                $this->applyUserVisibilityScope($query, $request);
+            })
             ->with([
                 'roles' => function ($query) {
                     $query->wherePivot('active', true);
@@ -45,7 +48,15 @@ class UserController extends Controller
      */
     public function create(): View
     {
+        $scope = $this->administrativeScope(request());
+
         $roles = Role::query()
+            ->when(! request()->user()->isVitallisAdmin(), function ($query) {
+                $query->whereNotIn('slug', [
+                    'vitallis-admin',
+                    'network-admin',
+                ]);
+            })
             ->where('active', true)
             ->orderBy('name')
             ->get();
@@ -110,6 +121,13 @@ class UserController extends Controller
         ]);
 
         $role = Role::findOrFail($validated['role_id']);
+
+        $this->authorizeAdministrativeAssignment(
+            $request,
+            $role,
+            $validated['network_id'] ?? null,
+            $validated['unit_id'] ?? null
+        );
 
         /*
          * Somente Administrador Vitallis pode existir
@@ -178,9 +196,17 @@ class UserController extends Controller
      */
     public function edit(User $user): View
     {
+        $this->authorizeUserManagement(request(), $user);
+
         $user->load('roles');
 
         $roles = Role::query()
+            ->when(! request()->user()->isVitallisAdmin(), function ($query) {
+                $query->whereNotIn('slug', [
+                    'vitallis-admin',
+                    'network-admin',
+                ]);
+            })
             ->where('active', true)
             ->orderBy('name')
             ->get();
@@ -218,6 +244,8 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user): RedirectResponse
     {
+        $this->authorizeUserManagement($request, $user);
+
         $validated = $request->validate([
             'name' => [
                 'required',
@@ -256,6 +284,13 @@ class UserController extends Controller
         ]);
 
         $role = Role::findOrFail($validated['role_id']);
+
+        $this->authorizeAdministrativeAssignment(
+            $request,
+            $role,
+            $validated['network_id'] ?? null,
+            $validated['unit_id'] ?? null
+        );
 
         if ($role->slug !== 'vitallis-admin' && empty($validated['network_id'])) {
             return back()
@@ -335,6 +370,8 @@ class UserController extends Controller
      */
     public function toggleStatus(User $user): RedirectResponse
     {
+        $this->authorizeUserManagement(request(), $user);
+
         /*
          * Evita que o próprio usuário desative sua conta
          * enquanto está autenticado.
@@ -359,5 +396,152 @@ class UserController extends Controller
                     ? 'Usuário ativado com sucesso.'
                     : 'Usuário desativado com sucesso.'
             );
+    }
+
+
+    /**
+     * Define o escopo administrativo efetivo.
+     */
+    private function administrativeScope(Request $request): array
+    {
+        $user = $request->user();
+
+        if ($user->isVitallisAdmin()) {
+            return ['type' => 'global'];
+        }
+
+        $networkIds = DB::table('role_user')
+            ->join('roles', 'roles.id', '=', 'role_user.role_id')
+            ->where('role_user.user_id', $user->id)
+            ->where('role_user.active', true)
+            ->where('roles.active', true)
+            ->whereNull('roles.deleted_at')
+            ->where('roles.slug', 'network-admin')
+            ->whereNotNull('role_user.network_id')
+            ->pluck('role_user.network_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->all();
+
+        if ($networkIds) {
+            return [
+                'type' => 'network',
+                'network_ids' => $networkIds,
+            ];
+        }
+
+        $unitIds = DB::table('role_user')
+            ->join('roles', 'roles.id', '=', 'role_user.role_id')
+            ->where('role_user.user_id', $user->id)
+            ->where('role_user.active', true)
+            ->where('roles.active', true)
+            ->whereNull('roles.deleted_at')
+            ->where('roles.slug', 'unit-manager')
+            ->whereNotNull('role_user.unit_id')
+            ->pluck('role_user.unit_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->all();
+
+        return [
+            'type' => 'unit',
+            'unit_ids' => $unitIds,
+        ];
+    }
+
+    /**
+     * Aplica o isolamento de usuarios por rede/unidade.
+     */
+    private function applyUserVisibilityScope($query, Request $request): void
+    {
+        $scope = $this->administrativeScope($request);
+
+        if ($scope['type'] === 'global') {
+            return;
+        }
+
+        $query->whereExists(function ($subquery) use ($scope) {
+            $subquery->selectRaw('1')
+                ->from('role_user')
+                ->whereColumn('role_user.user_id', 'users.id')
+                ->where('role_user.active', true);
+
+            if ($scope['type'] === 'network') {
+                $subquery->whereIn(
+                    'role_user.network_id',
+                    $scope['network_ids']
+                );
+            } else {
+                $subquery->whereIn(
+                    'role_user.unit_id',
+                    $scope['unit_ids']
+                );
+            }
+        });
+
+        // Administradores globais nunca aparecem fora do escopo global.
+        $query->whereNotExists(function ($subquery) {
+            $subquery->selectRaw('1')
+                ->from('role_user')
+                ->join('roles', 'roles.id', '=', 'role_user.role_id')
+                ->whereColumn('role_user.user_id', 'users.id')
+                ->where('role_user.active', true)
+                ->where('roles.slug', 'vitallis-admin');
+        });
+    }
+
+    /**
+     * Bloqueia gerenciamento fora do escopo.
+     */
+    private function authorizeUserManagement(
+        Request $request,
+        User $target
+    ): void {
+        $query = User::query()->whereKey($target->id);
+
+        $this->applyUserVisibilityScope($query, $request);
+
+        abort_unless(
+            $query->exists(),
+            403,
+            'Usuario fora do seu escopo administrativo.'
+        );
+    }
+
+    /**
+     * Impede atribuicoes de funcoes e contextos indevidos.
+     */
+    private function authorizeAdministrativeAssignment(
+        Request $request,
+        Role $role,
+        ?int $networkId,
+        ?int $unitId
+    ): void {
+        $scope = $this->administrativeScope($request);
+
+        if ($scope['type'] === 'global') {
+            return;
+        }
+
+        abort_if(
+            in_array($role->slug, ['vitallis-admin', 'network-admin'], true),
+            403,
+            'Voce nao pode atribuir esta funcao.'
+        );
+
+        if ($scope['type'] === 'network') {
+            abort_unless(
+                in_array($networkId, $scope['network_ids'], true),
+                403,
+                'Rede fora do seu escopo.'
+            );
+        } else {
+            abort_unless(
+                $unitId !== null
+                && in_array($unitId, $scope['unit_ids'], true),
+                403,
+                'Unidade fora do seu escopo.'
+            );
+        }
     }
 }

@@ -203,7 +203,7 @@
 
 
         {{-- Redes --}}
-        @if($user->hasPermission('network.view'))
+        @if($user->isVitallisAdmin())
 
             <a
                 href="{{ route('networks.index') }}"

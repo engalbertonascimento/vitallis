@@ -78,6 +78,7 @@ Route::middleware('auth')
 Route::middleware([
     'auth',
     'permission:network.view',
+    'vitallis.admin',
 ])->group(function () {
 
     Route::get('/redes', [NetworkController::class, 'index'])
@@ -88,6 +89,7 @@ Route::middleware([
 Route::middleware([
     'auth',
     'permission:network.manage',
+    'vitallis.admin',
 ])->group(function () {
 
     Route::get('/redes/nova', [NetworkController::class, 'create'])

@@ -24,8 +24,48 @@ class RolePermissionController extends Controller
         $networkId = $request->integer('network_id') ?: null;
         $unitId = $request->integer('unit_id') ?: null;
 
+        $user = $request->user();
+        $isGlobalAdmin = $user->isVitallisAdmin();
+
+        $managedNetworkIds = [];
+        $managedUnitIds = [];
+
+        if (! $isGlobalAdmin) {
+            $managedNetworkIds = DB::table('role_user')
+                ->join('roles', 'roles.id', '=', 'role_user.role_id')
+                ->where('role_user.user_id', $user->id)
+                ->where('role_user.active', true)
+                ->where('roles.active', true)
+                ->whereNull('roles.deleted_at')
+                ->where('roles.slug', 'network-admin')
+                ->pluck('role_user.network_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->all();
+
+            $managedUnitIds = DB::table('role_user')
+                ->join('roles', 'roles.id', '=', 'role_user.role_id')
+                ->where('role_user.user_id', $user->id)
+                ->where('role_user.active', true)
+                ->where('roles.active', true)
+                ->whereNull('roles.deleted_at')
+                ->where('roles.slug', 'unit-manager')
+                ->pluck('role_user.unit_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->all();
+        }
+
         $networks = Network::query()
             ->where('active', true)
+            ->when(! $isGlobalAdmin, function ($query) use ($managedNetworkIds, $managedUnitIds) {
+                $query->where(function ($query) use ($managedNetworkIds, $managedUnitIds) {
+                    $query->whereIn('id', $managedNetworkIds)
+                        ->orWhereIn('id', Unit::query()
+                            ->whereIn('id', $managedUnitIds)
+                            ->select('network_id'));
+                });
+            })
             ->orderBy('name')
             ->get([
                 'id',
@@ -35,6 +75,12 @@ class RolePermissionController extends Controller
         $units = Unit::query()
             ->with('network')
             ->where('active', true)
+            ->when(! $isGlobalAdmin, function ($query) use ($managedNetworkIds, $managedUnitIds) {
+                $query->where(function ($query) use ($managedNetworkIds, $managedUnitIds) {
+                    $query->whereIn('network_id', $managedNetworkIds)
+                        ->orWhereIn('id', $managedUnitIds);
+                });
+            })
             ->when(
                 $networkId,
                 fn ($query) => $query->where(
@@ -490,6 +536,8 @@ class RolePermissionController extends Controller
             ->whereKey($validated['unit_id'])
             ->firstOrFail();
 
+        $this->authorizeManagedUnit($request, $unit);
+
         /*
          * Uma função exclusiva de unidade só poderá
          * ser configurada em sua própria unidade.
@@ -619,6 +667,8 @@ class RolePermissionController extends Controller
                 $validated['unit_id']
             );
 
+        $this->authorizeManagedUnit($request, $unit);
+
         /*
          * Protege o escopo da função.
          */
@@ -641,6 +691,88 @@ class RolePermissionController extends Controller
                 403,
                 'Esta função pertence a outra rede.'
             );
+        }
+
+        /*
+         * Administradores locais nao podem conceder
+         * permissoes administrativas criticas.
+         */
+        if (! $request->user()->isVitallisAdmin()) {
+            $restrictedSlugs = [
+                'roles.manage',
+                'permissions.manage',
+                'network.manage',
+                'network.view',
+                'unit_permissions.manage',
+                'user_permissions.manage',
+                'users.create',
+                'users.update',
+                'audit.view',
+            ];
+
+            $restrictedIds = Permission::query()
+                ->whereIn('slug', $restrictedSlugs)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            foreach ($validated['permissions'] ?? [] as $permissionId => $state) {
+                if (
+                    in_array((int) $permissionId, $restrictedIds, true)
+                    && $state !== 'inherit'
+                ) {
+                    abort(
+                        403,
+                        'Esta permissao e reservada a administracao global.'
+                    );
+                }
+            }
+        }
+
+        /*
+         * Lista explicita de permissoes que gestores
+         * locais podem configurar.
+         */
+        if (! $request->user()->isVitallisAdmin()) {
+            $allowedPrefixes = [
+                'dashboard.',
+                'patients.',
+                'appointments.',
+                'schedules.',
+                'specialties.',
+                'service_locations.',
+                'medical_records.',
+                'prescriptions.',
+                'exams.',
+                'reports.',
+            ];
+
+            $allowedIds = Permission::query()
+                ->get(['id', 'slug'])
+                ->filter(function ($permission) use ($allowedPrefixes) {
+                    foreach ($allowedPrefixes as $prefix) {
+                        if (str_starts_with($permission->slug, $prefix)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                })
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            foreach ($validated['permissions'] ?? [] as $permissionId => $state) {
+                if (
+                    $state !== 'inherit'
+                    && ! in_array((int) $permissionId, $allowedIds, true)
+                ) {
+                    abort(
+                        403,
+                        'Esta permissao nao pode ser alterada por administradores locais.'
+                    );
+                }
+            }
         }
 
         /*
@@ -810,4 +942,41 @@ class RolePermissionController extends Controller
             'Permissões padrão da função atualizadas.'
         );
     }
+    private function authorizeManagedUnit(
+        Request $request,
+        Unit $unit
+    ): void {
+        $user = $request->user();
+
+        if ($user->isVitallisAdmin()) {
+            return;
+        }
+
+        $networkAdmin = DB::table('role_user')
+            ->join('roles', 'roles.id', '=', 'role_user.role_id')
+            ->where('role_user.user_id', $user->id)
+            ->where('role_user.active', true)
+            ->where('roles.active', true)
+            ->whereNull('roles.deleted_at')
+            ->where('roles.slug', 'network-admin')
+            ->where('role_user.network_id', $unit->network_id)
+            ->exists();
+
+        $unitManager = DB::table('role_user')
+            ->join('roles', 'roles.id', '=', 'role_user.role_id')
+            ->where('role_user.user_id', $user->id)
+            ->where('role_user.active', true)
+            ->where('roles.active', true)
+            ->whereNull('roles.deleted_at')
+            ->where('roles.slug', 'unit-manager')
+            ->where('role_user.unit_id', $unit->id)
+            ->exists();
+
+        abort_unless(
+            $networkAdmin || $unitManager,
+            403,
+            'Você não administra esta unidade.'
+        );
+    }
+
 }

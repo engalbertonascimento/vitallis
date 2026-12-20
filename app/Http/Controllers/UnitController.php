@@ -6,6 +6,7 @@ use App\Models\Network;
 use App\Models\Unit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -16,7 +17,20 @@ class UnitController extends Controller
         $search = trim((string) $request->get('search'));
         $networkId = $request->integer('network_id') ?: null;
 
+        $allowedNetworks = $request->user()->isVitallisAdmin()
+            ? null
+            : DB::table('role_user')
+                ->join('roles', 'roles.id', '=', 'role_user.role_id')
+                ->where('role_user.user_id', $request->user()->id)
+                ->where('role_user.active', true)
+                ->where('roles.slug', 'network-admin')
+                ->pluck('role_user.network_id')
+                ->all();
+
         $units = Unit::query()
+            ->when($allowedNetworks !== null, function ($query) use ($allowedNetworks) {
+                $query->whereIn('network_id', $allowedNetworks);
+            })
             ->with('network')
             ->when($networkId, function ($query) use ($networkId) {
                 $query->where('network_id', $networkId);
