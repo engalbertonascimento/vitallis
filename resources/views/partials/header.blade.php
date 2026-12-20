@@ -539,15 +539,25 @@
             {{-- =================================================
                  USUÁRIO
             ================================================== --}}
-            <div class="flex items-center gap-3">
+            <style>
+                #vit-profile {position:relative;flex-shrink:0}
+                #vit-profile summary {display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;border-radius:12px;padding:5px 6px;margin-right:-6px}
+                #vit-profile summary::-webkit-details-marker {display:none}
+                #vit-profile summary:hover,#vit-profile[open] summary {background:#f1f5f9}
+                #vit-profile summary:focus-visible,#vit-profile a:focus-visible {outline:2px solid #047857;outline-offset:2px}
+                #vit-profile .vit-options {position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:white;border:1px solid #e2e8f0;box-shadow:0 8px 24px #0f172a1a;border-radius:12px;padding:5px;width:185px;max-width:85vw}
+                #vit-profile a {display:block;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:500;color:#0f172a}
+                #vit-profile a:hover,#vit-profile a:focus-visible {color:#047857;background:#ecfdf5}
+            </style>
+            <details id="vit-profile">
+                <summary aria-label="Opções do perfil de {{ $user->name }}">
+                <span class="hidden text-right sm:block">
 
-                <div class="hidden text-right sm:block">
-
-                    <p class="text-sm font-medium text-slate-900">
+                    <span class="block text-sm font-medium text-slate-900">
                         {{ $user->name }}
-                    </p>
+                    </span>
 
-                    <p class="text-xs text-slate-500">
+                    <span class="block text-xs text-slate-500">
 
                         @if($currentRole)
 
@@ -563,20 +573,39 @@
 
                         @endif
 
-                    </p>
+                    </span>
 
-                </div>
+                </span>
 
 
                 {{-- Avatar --}}
-                <div
+                <span
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-semibold text-emerald-700"
                     title="{{ $user->email }}"
                 >
                     {{ strtoupper(substr($user->name, 0, 1)) }}
+                </span>
+                </summary>
+                <div class="vit-options">
+                    <a href="{{ route('password.change') }}">Alterar senha</a>
                 </div>
-
-            </div>
+            </details>
+            <script>
+            (() => {
+                const profile = document.getElementById('vit-profile');
+                function closeOutside(event) {
+                    if (profile.open && !profile.contains(event.target)) profile.open = false;
+                }
+                document.addEventListener('click', closeOutside, true);
+                document.addEventListener('focusin', closeOutside);
+                document.addEventListener('keydown', event => {
+                    if (event.key === 'Escape' && profile.open) {
+                        profile.open = false;
+                        profile.querySelector('summary').focus();
+                    }
+                });
+            })();
+            </script>
 
         </div>
 
