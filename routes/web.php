@@ -758,3 +758,31 @@ Route::middleware([
     '/prescricoes/{prescription}/imprimir',
     [\App\Http\Controllers\PrescriptionPrintController::class, 'show']
 )->name('medical-prescriptions.print');
+
+/*
+|--------------------------------------------------------------------------
+| Solicitações de Exames
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:exams.create',
+])->post(
+'/atendimentos-clinicos/{encounter}/exames',
+    [\App\Http\Controllers\MedicalExamRequestController::class, 'store']
+)->name('medical-exams.store');
+
+/*
+|--------------------------------------------------------------------------
+| Impressão de Solicitações de Exames
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:exams.view',
+])->get(
+    '/solicitacoes-exames/{examRequest}/imprimir',
+    [\App\Http\Controllers\MedicalExamPrintController::class, 'show']
+)->name('medical-exams.print');
