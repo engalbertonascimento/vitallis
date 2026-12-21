@@ -837,3 +837,59 @@ Route::middleware(['auth', 'permission:warehouse.view'])->group(function () {
         [\App\Http\Controllers\WarehouseController::class, 'storeExit']
     )->name('warehouse.exits.store');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Inventário do Almoxarifado
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+])->group(function () {
+    Route::get(
+        '/almoxarifado/unidades/{unit}/inventarios',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'index']
+    )->name('warehouse.inventories.index');
+
+    Route::post(
+        '/almoxarifado/unidades/{unit}/inventarios',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'store']
+    )->name('warehouse.inventories.store');
+});
+
+Route::middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+])->group(function () {
+    Route::get(
+        '/almoxarifado/unidades/{unit}/inventarios/{inventory}',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'show']
+    )->name('warehouse.inventories.show');
+
+    Route::put(
+        '/almoxarifado/unidades/{unit}/inventarios/{inventory}/conferencia',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'saveCount']
+    )->name('warehouse.inventories.count');
+});
+
+// Almoxarifado - Conclusão da conferência
+Route::post(
+    '/almoxarifado/unidades/{unit}/inventarios/{inventory}/concluir',
+    [\App\Http\Controllers\WarehouseInventoryController::class, 'submit']
+)->middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+    'permission:warehouse.inventory.submit',
+])->name('warehouse.inventories.submit');
+
+// Almoxarifado - Aprovação do inventário
+Route::post(
+    '/almoxarifado/unidades/{unit}/inventarios/{inventory}/aprovar',
+    [\App\Http\Controllers\WarehouseInventoryController::class, 'approve']
+)->middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+    'permission:warehouse.inventory.approve',
+])->name('warehouse.inventories.approve');
