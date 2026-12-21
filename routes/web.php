@@ -786,3 +786,54 @@ Route::middleware([
     '/solicitacoes-exames/{examRequest}/imprimir',
     [\App\Http\Controllers\MedicalExamPrintController::class, 'show']
 )->name('medical-exams.print');
+
+/*
+|--------------------------------------------------------------------------
+| Configurações Administrativas da Unidade
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth')->group(function () {
+    Route::get(
+        '/unidades/{unit}/configuracoes',
+        [\App\Http\Controllers\UnitSettingController::class, 'edit']
+    )->name('unit-settings.edit');
+
+    Route::put(
+        '/unidades/{unit}/configuracoes',
+        [\App\Http\Controllers\UnitSettingController::class, 'update']
+    )->name('unit-settings.update');
+});
+
+Route::middleware('auth')->get(
+    '/configuracoes-unidades',
+    [\App\Http\Controllers\UnitSettingController::class, 'index']
+)->name('unit-settings.index');
+
+/*
+|--------------------------------------------------------------------------
+| Almoxarifado
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'permission:warehouse.view'])->group(function () {
+    Route::get(
+        '/almoxarifado',
+        [\App\Http\Controllers\WarehouseController::class, 'index']
+    )->name('warehouse.index');
+
+    Route::post(
+        '/almoxarifado/materiais',
+        [\App\Http\Controllers\WarehouseController::class, 'storeItem']
+    )->name('warehouse.items.store');
+
+    Route::post(
+        '/almoxarifado/entradas',
+        [\App\Http\Controllers\WarehouseController::class, 'storeEntry']
+    )->name('warehouse.entries.store');
+
+    Route::post(
+        '/almoxarifado/saidas',
+        [\App\Http\Controllers\WarehouseController::class, 'storeExit']
+    )->name('warehouse.exits.store');
+});

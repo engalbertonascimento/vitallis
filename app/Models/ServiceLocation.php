@@ -53,4 +53,12 @@ class ServiceLocation extends Model
     {
         return $this->hasMany(Schedule::class);
     }
+
+    public function users(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'service_location_user')
+            ->withPivot('active')
+            ->withTimestamps();
+    }
+
 }
