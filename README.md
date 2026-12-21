@@ -1,58 +1,220 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Vitallis
+## Plataforma Integrada de Gestão em Saúde
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+O **Vitallis** é uma plataforma web destinada à gestão assistencial, administrativa e operacional de unidades de saúde.
 
-## About Laravel
+Seu objetivo é centralizar processos, integrar setores, organizar informações e oferecer controle de acesso conforme as responsabilidades de cada profissional.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Visão Geral
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+O Vitallis foi concebido para atender múltiplas redes e unidades de saúde.
 
-## Learning Laravel
+Sua estrutura contempla:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- Redes de saúde;
+- Unidades de saúde;
+- Usuários e funções;
+- Controle de permissões (RBAC);
+- Gestão assistencial;
+- Gestão administrativa;
+- Segregação de dados entre unidades.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Tecnologias
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+| Tecnologia | Versão |
+|------------|--------|
+| PHP | 8.4.27 |
+| Laravel | 13.42.0 |
+| PHPUnit | 12 |
+| Composer | Gerenciamento de dependências |
+| Git | Controle de versões |
+| GitHub | Repositório de código |
 
-## Agentic Development
+Requisito mínimo: PHP 8.3.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Arquitetura Organizacional
 
-```bash
-composer require laravel/boost --dev
+O Vitallis organiza suas informações por redes e unidades.
 
-php artisan boost:install
-```
+Cada unidade possui usuários, funções, permissões e módulos operacionais.
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+O acesso é controlado por RBAC e deve respeitar a vinculação organizacional do usuário.
 
-## Contributing
+### Perfis
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- Administrador geral;
+- Administrador de rede;
+- Gerente de unidade;
+- Profissionais assistenciais;
+- Funcionários administrativos.
 
-## Code of Conduct
+## Módulos Assistenciais
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+O desenvolvimento contempla:
 
-## Security Vulnerabilities
+- Cadastro de pacientes;
+- Recepção;
+- Acolhimento de enfermagem;
+- Atendimento clínico;
+- Evolução clínica;
+- Prescrições médicas;
+- Solicitação de exames.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+As funcionalidades estão em evolução contínua.
 
-## License
+## Módulos Administrativos
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Os seguintes módulos estão planejados:
+
+### Recursos Humanos
+- Cadastro de funcionários;
+- Vínculos e lotações;
+- Escalas;
+- Afastamentos.
+
+### Almoxarifado
+- Cadastro de produtos;
+- Entradas e saídas;
+- Controle de estoque;
+- Requisições.
+
+### Contas Médicas
+- Procedimentos;
+- Conferência de contas;
+- Faturamento;
+- Glosas.
+
+### Farmácia
+- Cadastro de medicamentos;
+- Estoque;
+- Validades;
+- Dispensação.
+
+### Patrimônio
+- Cadastro de bens;
+- Movimentações;
+- Inventário.
+
+## Segurança e RBAC
+
+O Vitallis utiliza controle de acesso baseado em funções.
+
+As permissões devem ser aplicadas:
+
+1. Na interface;
+2. Nas rotas;
+3. Nos controllers;
+4. Nas consultas ao banco de dados.
+
+Funcionários administrativos não devem possuir acesso automático aos prontuários dos pacientes.
+
+Os registros assistenciais devem respeitar o isolamento entre unidades, com acesso excepcional mediante autorização administrativa.
+
+## Instalação
+
+Requisitos:
+
+- PHP 8.3 ou superior;
+- Composer;
+- Node.js e npm;
+- Banco de dados configurado.
+
+Clonar o projeto:
+
+    git clone https://github.com/engalbertonascimento/vitallis.git
+    cd vitallis
+    git switch develop
+
+Instalar dependências:
+
+    composer install
+    npm install
+
+Configurar ambiente:
+
+    cp .env.example .env
+    php artisan key:generate
+
+Configurar o banco de dados no arquivo .env.
+
+Executar migrations em ambiente apropriado:
+
+    php artisan migrate
+
+Compilar recursos:
+
+    npm run build
+
+Iniciar aplicação local:
+
+    php artisan serve
+
+## Fluxo de Desenvolvimento
+
+### main
+
+Branch estável, destinada à produção.
+
+### develop
+
+Branch destinada à integração de novas funcionalidades.
+
+### Branches de funcionalidades
+
+Novas funcionalidades devem ser desenvolvidas preferencialmente em branches criadas a partir da develop.
+
+Exemplos:
+
+- feature/modulo-rh
+- feature/almoxarifado
+- feature/ficha-paciente
+- fix/correcao-atendimento
+
+As alterações devem ser integradas por Pull Request.
+
+## Padrões de Desenvolvimento
+
+- Seguir a arquitetura MVC do Laravel;
+- Utilizar migrations;
+- Validar entradas;
+- Aplicar autorização por RBAC;
+- Restringir consultas conforme rede e unidade;
+- Não versionar arquivos .env;
+- Não modificar diretamente a main;
+- Realizar testes antes da integração.
+
+## Testes
+
+Executar testes automatizados:
+
+    php artisan test
+
+Verificar sintaxe PHP:
+
+    php -l caminho/do/arquivo.php
+
+## Equipe de Desenvolvimento
+
+### Alberto Freitas Alves do Nascimento
+
+Arquitetura do projeto, infraestrutura, segurança, RBAC e desenvolvimento dos módulos administrativos.
+
+### Renato Lucas
+
+Desenvolvimento de funcionalidades assistenciais, incluindo a ficha do paciente.
+
+## Situação do Projeto
+
+O Vitallis encontra-se em desenvolvimento contínuo.
+
+Os módulos serão disponibilizados progressivamente conforme implementação e validação.
+
+## Licenciamento
+
+As condições de licenciamento e distribuição do código específico do Vitallis ainda serão definidas.
+
+---
+
+**Vitallis | Plataforma Integrada de Gestão em Saúde**
