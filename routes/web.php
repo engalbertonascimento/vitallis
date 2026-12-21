@@ -786,3 +786,26 @@ Route::middleware([
     '/solicitacoes-exames/{examRequest}/imprimir',
     [\App\Http\Controllers\MedicalExamPrintController::class, 'show']
 )->name('medical-exams.print');
+
+/*
+|--------------------------------------------------------------------------
+| Configurações Administrativas da Unidade
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth')->group(function () {
+    Route::get(
+        '/unidades/{unit}/configuracoes',
+        [\App\Http\Controllers\UnitSettingController::class, 'edit']
+    )->name('unit-settings.edit');
+
+    Route::put(
+        '/unidades/{unit}/configuracoes',
+        [\App\Http\Controllers\UnitSettingController::class, 'update']
+    )->name('unit-settings.update');
+});
+
+Route::middleware('auth')->get(
+    '/configuracoes-unidades',
+    [\App\Http\Controllers\UnitSettingController::class, 'index']
+)->name('unit-settings.index');
