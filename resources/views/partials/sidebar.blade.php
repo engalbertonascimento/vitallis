@@ -152,6 +152,24 @@
                 </a>
             @endif
 
+            {{-- Almoxarifado --}}
+            @php
+                $canSeeWarehouse = $user->hasPermission('warehouse.view')
+                    && \App\Models\UnitSetting::query()
+                        ->where('has_warehouse', true)
+                        ->exists();
+            @endphp
+
+            @if($canSeeWarehouse)
+                <a href="{{ route('warehouse.index') }}"
+                   class="flex items-center rounded-lg px-4 py-3 text-sm transition
+                   {{ request()->routeIs('warehouse.*')
+                        ? 'bg-emerald-700 font-medium'
+                        : 'text-emerald-50 hover:bg-emerald-700' }}">
+                    Almoxarifado
+                </a>
+            @endif
+
             @if($canSeeRoles)
                 <a href="{{ route('roles.index') }}"
                    class="flex items-center rounded-lg px-4 py-3 text-sm transition

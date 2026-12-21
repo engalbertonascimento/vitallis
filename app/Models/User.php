@@ -499,4 +499,12 @@ class User extends Authenticatable
             'unit_id' => $unitId,
         ];
     }
+
+    public function serviceLocations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(ServiceLocation::class, 'service_location_user')
+            ->withPivot('active')
+            ->withTimestamps();
+    }
+
 }

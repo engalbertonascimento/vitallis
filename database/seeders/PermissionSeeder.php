@@ -10,6 +10,31 @@ class PermissionSeeder extends Seeder
     public function run(): void
     {
         $permissions = [
+            [
+                'name' => 'Visualizar almoxarifado',
+                'slug' => 'warehouse.view',
+            ],
+            [
+                'name' => 'Gerenciar catalogo de materiais',
+                'slug' => 'warehouse.items.manage',
+            ],
+            [
+                'name' => 'Registrar entradas de materiais',
+                'slug' => 'warehouse.entries.create',
+            ],
+            [
+                'name' => 'Registrar saidas de materiais',
+                'slug' => 'warehouse.exits.create',
+            ],
+            [
+                'name' => 'Gerenciar inventario',
+                'slug' => 'warehouse.inventory.manage',
+            ],
+            [
+                'name' => 'Visualizar relatorios do almoxarifado',
+                'slug' => 'warehouse.reports.view',
+            ],
+
 
             /*
             |--------------------------------------------------------------------------

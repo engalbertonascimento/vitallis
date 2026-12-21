@@ -809,3 +809,31 @@ Route::middleware('auth')->get(
     '/configuracoes-unidades',
     [\App\Http\Controllers\UnitSettingController::class, 'index']
 )->name('unit-settings.index');
+
+/*
+|--------------------------------------------------------------------------
+| Almoxarifado
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'permission:warehouse.view'])->group(function () {
+    Route::get(
+        '/almoxarifado',
+        [\App\Http\Controllers\WarehouseController::class, 'index']
+    )->name('warehouse.index');
+
+    Route::post(
+        '/almoxarifado/materiais',
+        [\App\Http\Controllers\WarehouseController::class, 'storeItem']
+    )->name('warehouse.items.store');
+
+    Route::post(
+        '/almoxarifado/entradas',
+        [\App\Http\Controllers\WarehouseController::class, 'storeEntry']
+    )->name('warehouse.entries.store');
+
+    Route::post(
+        '/almoxarifado/saidas',
+        [\App\Http\Controllers\WarehouseController::class, 'storeExit']
+    )->name('warehouse.exits.store');
+});
