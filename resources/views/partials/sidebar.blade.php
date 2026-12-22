@@ -47,7 +47,22 @@
         $user->hasPermission('unit_permissions.view');
 @endphp
 
-<aside class="hidden lg:flex lg:w-64 xl:w-72 bg-emerald-800 text-white flex-col">
+<style>
+aside[data-vt-lateral]{
+    position:sticky;top:0;align-self:flex-start;flex-shrink:0;
+    height:100vh;height:100dvh;min-height:0;overflow:hidden;flex-direction:column;
+}
+aside[data-vt-lateral]>:not(nav){flex-shrink:0}
+aside[data-vt-lateral]>nav{
+    min-height:0;flex:1 1 0%;overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#45a68e transparent;
+}
+aside[data-vt-lateral]>nav::-webkit-scrollbar{width:6px}
+aside[data-vt-lateral]>nav::-webkit-scrollbar-thumb{background:#45a68e;border-radius:6px}
+aside[data-vt-lateral]>nav~div{margin-top:auto;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
+</style>
+<aside data-vt-lateral class="hidden lg:flex lg:w-64 xl:w-72 bg-emerald-800 text-white flex-col">
 
     <div class="h-20 flex items-center px-6 border-b border-emerald-700">
         <div class="flex items-center gap-3">
@@ -65,6 +80,8 @@
     </div>
 
     <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+
+
 
         {{-- DASHBOARD --}}
         @if($user->hasPermission('dashboard.view'))
@@ -249,7 +266,37 @@
 
         @endif
 
-    </nav>
+
+{{-- Vitallis: acesso à lista de atendimento --}}
+@if(auth()->user()?->hasPermission('appointments.view') && \Illuminate\Support\Facades\Route::has('attendance.index'))
+    <a data-va-menu="atendimento" href="{{ route('attendance.index') }}"
+       @if(request()->routeIs('attendance.*')) aria-current="page" @endif
+       class="flex items-center rounded-lg px-4 py-3 text-sm transition {{ request()->routeIs('attendance.*') ? 'bg-emerald-700 font-medium text-white' : 'text-emerald-50 hover:bg-emerald-700' }}">
+        Lista de atendimento
+    </a>
+
+<script>
+(() => {
+    const link = document.currentScript.previousElementSibling;
+    if (!link?.matches('[data-va-menu]')) return;
+    const area = link.closest('nav,aside') || document;
+    const place = () => {
+        const agenda = [...area.querySelectorAll('a')].find(a =>
+            a.pathname?.replace(/\/$/,'').endsWith('/agenda') ||
+            a.textContent.trim().toLowerCase()==='agenda');
+        if (!agenda) return;
+        if (agenda.parentElement.tagName==='LI') {
+            const item=document.createElement('li');
+            item.append(link);
+            agenda.parentElement.after(item);
+        } else agenda.after(link);
+    };
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',place,{once:true});
+    else place();
+})();
+</script>
+@endif
+</nav>
 
     <div class="border-t border-emerald-700 p-4">
         <div class="mb-3 px-3">
@@ -262,14 +309,7 @@
             </p>
         </div>
 
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
 
-            <button type="submit"
-                    class="w-full rounded-lg px-3 py-2 text-left text-sm text-emerald-100 transition hover:bg-emerald-700">
-                Sair
-            </button>
-        </form>
     </div>
 
 </aside>

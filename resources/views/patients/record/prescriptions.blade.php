@@ -260,12 +260,15 @@
                 <div class="space-y-4 border-t border-slate-200 p-4">
 
                     <div class="flex justify-end">
-                        <a href="{{ route('medical-prescriptions.print', $prescription) }}"
+                        @if(auth()->user()->hasPermission('prescriptions.print'))
+<a href="{{ route('medical-prescriptions.print', $prescription) }}"
                            target="_blank"
                            rel="noopener noreferrer"
                            class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">
                             Imprimir Receita
                         </a>
+@endif
+
                     </div>
 
                     @foreach($prescription->items as $item)

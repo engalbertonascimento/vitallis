@@ -189,6 +189,9 @@ Route::middleware([
         ->name('users.toggle-status');
 
 });
+Route::post('/pacientes/busca-rapida', [PatientController::class, 'quickPatientSearch'])
+    ->middleware(['auth', 'permission:patients.view', 'permission:medical_records.view', 'throttle:60,1'])
+    ->name('patients.quick-search');
 /*
 |--------------------------------------------------------------------------
 | Pacientes
@@ -701,7 +704,12 @@ Route::middleware([
 ])->put(
     '/atendimentos-clinicos/{encounter}/anamnese',
     [\App\Http\Controllers\MedicalAnamnesisController::class, 'update']
-)->name('medical-anamnesis.update');
+)->middleware(array (
+  0 => 'permission:patients.view',
+  1 => 'permission:medical_records.view',
+  2 => 'permission:medical_records.anamnesis.view',
+  3 => 'permission:medical_records.anamnesis.update',
+))->name('medical-anamnesis.update');
 
 /*
 |--------------------------------------------------------------------------
@@ -715,7 +723,13 @@ Route::middleware([
 ])->post(
     '/pacientes/{patient}/acolhimentos',
     [\App\Http\Controllers\NursingAssessmentController::class, 'store']
-)->name('nursing.store');
+)->middleware(array (
+  0 => 'permission:patients.view',
+  1 => 'permission:medical_records.view',
+  2 => 'permission:medical_records.nursing.view',
+  3 => 'permission:medical_records.nursing.create',
+  4 => 'permission:medical_records.allergies.view',
+))->name('nursing.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -729,7 +743,11 @@ Route::middleware([
 ])->post(
     '/atendimentos-clinicos/{encounter}/evolucoes',
     [\App\Http\Controllers\ClinicalEvolutionController::class, 'store']
-)->name('clinical-evolutions.store');
+)->middleware(array (
+  0 => 'permission:patients.view',
+  1 => 'permission:medical_records.view',
+  2 => 'permission:medical_records.evolutions.view',
+))->name('clinical-evolutions.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -743,7 +761,11 @@ Route::middleware([
 ])->post(
     '/atendimentos-clinicos/{encounter}/prescricoes',
     [\App\Http\Controllers\MedicalPrescriptionController::class, 'store']
-)->name('medical-prescriptions.store');
+)->middleware(array (
+  0 => 'permission:patients.view',
+  1 => 'permission:medical_records.view',
+  2 => 'permission:prescriptions.view',
+))->name('medical-prescriptions.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -757,7 +779,11 @@ Route::middleware([
 ])->get(
     '/prescricoes/{prescription}/imprimir',
     [\App\Http\Controllers\PrescriptionPrintController::class, 'show']
-)->name('medical-prescriptions.print');
+)->middleware(array (
+  0 => 'permission:patients.view',
+  1 => 'permission:medical_records.view',
+  2 => 'permission:prescriptions.print',
+))->name('medical-prescriptions.print');
 
 /*
 |--------------------------------------------------------------------------
@@ -771,7 +797,11 @@ Route::middleware([
 ])->post(
 '/atendimentos-clinicos/{encounter}/exames',
     [\App\Http\Controllers\MedicalExamRequestController::class, 'store']
-)->name('medical-exams.store');
+)->middleware(array (
+  0 => 'permission:patients.view',
+  1 => 'permission:medical_records.view',
+  2 => 'permission:exams.view',
+))->name('medical-exams.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -785,7 +815,11 @@ Route::middleware([
 ])->get(
     '/solicitacoes-exames/{examRequest}/imprimir',
     [\App\Http\Controllers\MedicalExamPrintController::class, 'show']
-)->name('medical-exams.print');
+)->middleware(array (
+  0 => 'permission:patients.view',
+  1 => 'permission:medical_records.view',
+  2 => 'permission:exams.print',
+))->name('medical-exams.print');
 
 /*
 |--------------------------------------------------------------------------
@@ -915,4 +949,12 @@ Route::middleware(['auth'])->group(function () {
         '/patrimonio/unidades/{unit}/bens',
         [\App\Http\Controllers\AssetController::class, 'store']
     )->name('assets.store');
+});
+// Lista de atendimento
+Route::middleware(['auth','permission:appointments.view'])->group(function () {
+    Route::get('/lista-atendimento', [\App\Http\Controllers\AttendanceListController::class,'index'])
+        ->name('attendance.index');
+    Route::patch('/lista-atendimento/{id}/{operation}', [\App\Http\Controllers\AttendanceListController::class,'execute'])
+        ->whereNumber('id')->whereIn('operation',['checkin','confirm','start','complete','no_show','cancel'])
+        ->name('attendance.execute');
 });

@@ -88,9 +88,17 @@ class UserController extends Controller
                     ->whereColumn('role_user.user_id','users.id')->where('role_user.active',true)->where('roles.slug','vitallis-admin'));
         })->with(['roles'=>fn($q)=>$q->wherePivot('active',true)->when(! $scope['global'],fn($q)=>$q->where(fn($q)=>$q->whereIn('role_user.network_id',$scope['networks'])->orWhereIn('role_user.unit_id',$scope['units'])))])
             ->when($search !== '',fn($q)=>$q->where(fn($q)=>$q->where('name','like',"%{$search}%")->orWhere('email','like',"%{$search}%")))
-            ->orderBy('name')->paginate(15)->withQueryString();
+            ->orderBy('name')->orderBy('users.id')
+            ->paginate(max(1, min(30, $request->integer('por_pagina', 6))))->withQueryString();
+
+        // Os vínculos já foram filtrados conforme o escopo de quem consulta.
+        $visibleRoles = $users->getCollection()->flatMap(fn ($user) => $user->roles->all());
+        $unitNames = Unit::query()->whereIn('id', $visibleRoles->pluck('pivot.unit_id')->filter()->unique())
+            ->pluck('name', 'id');
+        $networkNames = Network::query()->whereIn('id', $visibleRoles->pluck('pivot.network_id')->filter()->unique())
+            ->pluck('name', 'id');
         $manageable = $users->getCollection()->mapWithKeys(fn($u)=>[$u->id=>$this->mayManage($request,$u)]);
-        return view('users.index',compact('users','search','manageable'));
+        return view('users.index',compact('users','search','manageable','unitNames','networkNames'));
     }
 
     public function create(Request $request)

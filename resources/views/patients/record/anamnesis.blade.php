@@ -16,6 +16,7 @@
 
     $canCreate = $currentEncounter
         && $canEditClinicalRecord
+        && $ok('medical_records.update') && $ok('medical_records.anamnesis.update')
         && (
             (int) $currentEncounter->professional_user_id === (int) auth()->id()
             || $canSupervise

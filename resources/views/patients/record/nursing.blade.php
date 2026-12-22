@@ -7,7 +7,7 @@
         ->orderByDesc('created_at')
         ->get();
 
-    $canCreateNursing = $context
+    $canCreateNursing = $context && $canAllergies && $ok('medical_records.nursing.create')
         && auth()->user()->hasPermission('medical_records.create');
 @endphp
 
@@ -173,6 +173,7 @@
                         'nursing_notes' => 'Observações',
                         'referral' => 'Encaminhamento',
                     ] as $field => $label)
+                        @continue($field==='allergies' && !$canAllergies)
                         <div>
                             <strong>{{ $label }}:</strong>
                             <span class="whitespace-pre-wrap break-words">

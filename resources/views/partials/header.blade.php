@@ -216,6 +216,24 @@
     }
 @endphp
 
+<style id="vt-topo-fixo">
+header[data-context-header]{position:sticky;top:0;z-index:40;align-self:stretch;overflow:visible;background-color:#fff}
+html{scroll-padding-top:var(--vt-topo-altura,90px)}
+</style>
+<script>
+(()=>{
+ const setup=()=>{
+    const header=document.querySelector('header[data-context-header]');
+    if(!header)return;
+    const sync=()=>document.documentElement.style.setProperty('--vt-topo-altura',(Math.ceil(header.getBoundingClientRect().height)+8)+'px');
+    sync();
+    if(window.ResizeObserver)new ResizeObserver(sync).observe(header);
+    else window.addEventListener('resize',sync);
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});
+ else setup();
+})();
+</script>
 <header
     class="min-h-20 border-b border-slate-200 bg-white px-6 lg:px-8"
     data-context-header
@@ -244,6 +262,8 @@
         {{-- =====================================================
              CONTEXTO + USUÁRIO
         ====================================================== --}}
+        @include('partials.patient-quick-search')
+
         <div class="flex items-center gap-4 lg:gap-6">
 
 
@@ -549,7 +569,13 @@
                 #vit-profile a {display:block;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:500;color:#0f172a}
                 #vit-profile a:hover,#vit-profile a:focus-visible {color:#047857;background:#ecfdf5}
             </style>
-            <details id="vit-profile">
+            <style>
+#vit-profile .vit-options form:has(.vit-sair){margin:4px 0 0;padding:4px 0 0;border-top:1px solid #e2e8f0}
+#vit-profile .vit-sair{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;border-radius:8px;padding:10px 14px;color:#b91c1c;cursor:pointer;font:inherit;font-size:14px;font-weight:500}
+#vit-profile .vit-sair:hover,#vit-profile .vit-sair:focus-visible{background:#fff1f2;color:#9f1239}
+#vit-profile .vit-sair:focus-visible{outline:2px solid #047857;outline-offset:1px}
+</style>
+<details id="vit-profile">
                 <summary aria-label="Opções do perfil de {{ $user->name }}">
                 <span class="hidden text-right sm:block">
 
@@ -588,6 +614,16 @@
                 </summary>
                 <div class="vit-options">
                     <a href="{{ route('password.change') }}">Alterar senha</a>
+                    <form method="POST" action="{{ route('logout') }}">
+            @csrf
+
+            <button type="submit" class="vit-sair">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11m-5-5 5 5-5 5"/>
+                            </svg>
+                            Sair
+                        </button>
+        </form>
                 </div>
             </details>
             <script>

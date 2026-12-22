@@ -6,7 +6,7 @@
 
 @section('content')
 
-<div class="space-y-6">
+<div id="vp-list" class="space-y-6">
 
     {{-- Cabeçalho --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -52,7 +52,7 @@
 
 
     {{-- Pesquisa / filtro --}}
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div class="vp-search rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
 
         <form
             method="GET"
@@ -60,6 +60,7 @@
             class="grid grid-cols-1 gap-3 lg:grid-cols-12"
         >
 
+            <input type="hidden" name="por_pagina" value="{{ $patients->perPage() }}">
             {{-- Pesquisa --}}
             <div class="lg:col-span-6">
 
@@ -151,7 +152,7 @@
 
 
     {{-- Tabela --}}
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div data-size="{{ $patients->perPage() }}" data-page="{{ $patients->currentPage() }}" data-total="{{ $patients->total() }}" class="vp-table overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
         <div class="overflow-x-auto">
 
@@ -202,40 +203,26 @@
                                 <div class="flex items-center gap-3">
 
                                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-semibold text-emerald-700">
-                                        {{ strtoupper(substr($patient->name, 0, 1)) }}
+                                        {{ mb_strtoupper(mb_substr(preg_replace('/^\[DEMO\]\s*/i', '', $patient->name), 0, 1)) }}
                                     </div>
 
                                     <div>
 
                                         <a
                                             href="{{ route('patients.show', $patient) }}"
-                                            class="font-medium text-slate-900 hover:text-emerald-700"
+                                            title="Abrir ficha de {{ $patient->name }}" class="font-medium text-slate-900 hover:text-emerald-700"
                                         >
                                             {{ $patient->name }}
                                         </a>
 
-                                        @if($patient->social_name)
-
-                                            <p class="mt-1 text-sm text-slate-500">
-                                                Nome social:
-                                                {{ $patient->social_name }}
-                                            </p>
-
-                                        @endif
-
-
-                                        @if($patient->mobile_phone)
-
-                                            <p class="mt-1 text-xs text-slate-400">
-                                                {{ $patient->mobile_phone }}
-                                            </p>
-
-                                        @elseif($patient->phone)
-
-                                            <p class="mt-1 text-xs text-slate-400">
-                                                {{ $patient->phone }}
-                                            </p>
-
+                                        @php
+                                            $patientInfo = collect([
+                                                $patient->social_name ? 'Nome social: '.$patient->social_name : null,
+                                                $patient->mobile_phone ?: $patient->phone,
+                                            ])->filter()->implode(' · ');
+                                        @endphp
+                                        @if ($patientInfo !== '')
+                                            <p class="text-xs text-slate-500" title="{{ $patientInfo }}">{{ $patientInfo }}</p>
                                         @endif
 
                                     </div>
@@ -298,19 +285,34 @@
                             {{-- Redes --}}
                             <td class="px-6 py-4">
 
-                                @forelse($patient->networks as $network)
-
-                                    <span class="mb-1 mr-1 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                                        {{ $network->name }}
-                                    </span>
-
-                                @empty
-
-                                    <span class="text-sm text-slate-400">
-                                        Sem vínculo
-                                    </span>
-
-                                @endforelse
+                                @php
+                                    $patientNetworks = $patient->networks->values();
+                                @endphp
+                                @if ($patientNetworks->count() > 1)
+                                    <button type="button" class="vp-pill vp-toggle"
+                                        popovertarget="vp-net-{{ $patient->id }}"
+                                        aria-label="Ver redes de {{ $patient->name }}">
+                                        <span>{{ $patientNetworks->first()->name }}</span>
+                                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                            <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                        </svg>
+                                    </button>
+                                    <section id="vp-net-{{ $patient->id }}" popover="auto" class="vp-panel" aria-label="Redes de {{ $patient->name }}">
+                                        <header>
+                                            <strong>Redes ({{ $patientNetworks->count() }})</strong>
+                                            <button type="button" popovertarget="vp-net-{{ $patient->id }}" popovertargetaction="hide" aria-label="Fechar">×</button>
+                                        </header>
+                                        <ul>
+                                            @foreach ($patientNetworks as $patientNetwork)
+                                                <li>{{ $patientNetwork->name }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </section>
+                                @elseif ($patientNetworks->isNotEmpty())
+                                    <span class="vp-pill" title="{{ $patientNetworks->first()->name }}"><span>{{ $patientNetworks->first()->name }}</span></span>
+                                @else
+                                    <span class="text-sm text-slate-400">Sem vínculo</span>
+                                @endif
 
                             </td>
 
@@ -340,12 +342,7 @@
 
                                 <div class="flex items-center justify-end gap-2">
 
-                                    <a
-                                        href="{{ route('patients.show', $patient) }}"
-                                        class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                                    >
-                                        Visualizar
-                                    </a>
+
 
 
                                     @if(auth()->user()->hasPermission('patients.update'))
@@ -430,17 +427,137 @@
         </div>
 
 
-        {{-- Paginação --}}
-        @if($patients->hasPages())
-
-            <div class="border-t border-slate-200 px-6 py-4">
-                {{ $patients->links() }}
+        <nav class="vp-pages" aria-label="Páginas de pacientes">
+            <span>{{ $patients->firstItem() ?? 0 }}–{{ $patients->lastItem() ?? 0 }} de {{ $patients->total() }}</span>
+            <div>
+                @if ($patients->onFirstPage())
+                    <span aria-disabled="true">Anterior</span>
+                @else
+                    <a href="{{ $patients->previousPageUrl() }}">Anterior</a>
+                @endif
+                <span aria-current="page">{{ $patients->currentPage() }} / {{ $patients->lastPage() }}</span>
+                @if ($patients->hasMorePages())
+                    <a href="{{ $patients->nextPageUrl() }}">Próxima</a>
+                @else
+                    <span aria-disabled="true">Próxima</span>
+                @endif
             </div>
-
-        @endif
-
+        </nav>
     </div>
-
 </div>
+<style>
+#vp-list { --vp-row: 60px; }
+#vp-list .vp-search { padding: 12px 16px; margin-block: 14px; }
+#vp-list .vp-search :is(input,select,button,a) { padding-block: 9px; }
+#vp-list .vp-table { margin-block: 0; }
+#vp-list table { width:100%; table-layout:fixed; min-width: 930px; }
+#vp-list th { height:40px; padding:6px 14px; }
+#vp-list th:nth-child(2) {width:165px}
+#vp-list th:nth-child(3) {width:125px}
+#vp-list th:nth-child(4) {width:20%}
+#vp-list th:nth-child(5) {width:94px}
+#vp-list th:nth-child(6) {width:186px}
+#vp-list td:first-child a {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vp-list td:first-child a:hover {text-decoration:underline}
+#vp-list td:nth-child(2) p {font-size:12px;margin:0;white-space:nowrap}
+#vp-list td:nth-child(3) :is(p,span) {font-size:13px}
+#vp-list td:last-child form {margin:0}
+#vp-list .vp-search form {align-items:center}
+#vp-list .vp-search :is(input,select,button,a) {height:42px}
+#vp-list td:not([colspan]) {height:var(--vp-row);padding:4px 14px;font-size:14px;line-height:19px}
+#vp-list td:first-child .rounded-full {width:34px;height:34px;flex:none}
+#vp-list td:first-child div {min-width:0}
+#vp-list td:first-child p {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+#vp-list td:first-child p+p {font-size:13px}
+#vp-list td:last-child :is(button,a) {padding:6px 9px;white-space:nowrap}
+#vp-list .vp-pill {display:inline-flex;align-items:center;max-width:100%;gap:6px;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:600;padding:4px 10px;vertical-align:middle}
+#vp-list .vp-pill span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vp-list .vp-toggle {cursor:pointer}
+#vp-list .vp-toggle:hover {background:#dbeafe}
+#vp-list .vp-toggle svg {flex:none}
+#vp-list .vp-toggle:has(+ :popover-open) svg {transform:rotate(180deg)}
+#vp-list .vp-panel {position:fixed;inset:auto;margin:0;background:white;color:#334155;border:1px solid #dbe4eb;border-radius:12px;width:min(320px,calc(100vw - 24px));max-height:min(340px,70vh);overflow:auto;box-shadow:0 12px 30px #0f172a20;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#vp-list .vp-panel header {display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 16px;background:#f8fafc;position:sticky;top:0}
+#vp-list .vp-panel button {cursor:pointer;font-size:20px;padding:3px 6px}
+#vp-list .vp-panel li {padding:10px 16px;border-top:1px solid #e2e8f0}
+#vp-list .vp-panel li strong {color:#047857;font-size:13px}
+#vp-list .vp-panel small {font-size:12px;color:#64748b}
+#vp-list .vp-pages, #vp-list .vp-pages div {display:flex;align-items:center;gap:10px}
+#vp-list .vp-pages {justify-content:space-between;min-height:50px;padding:6px 14px;border-top:1px solid #e2e8f0;color:#475569;font-size:13px}
+#vp-list .vp-pages :is(a,[aria-disabled]) {padding:6px 10px;border:1px solid #dbe4eb;border-radius:7px}
+#vp-list .vp-pages a {color:#047857;font-weight:600}
+#vp-list .vp-pages a:hover {background:#ecfdf5}
+#vp-list [aria-disabled] {opacity:.5}
+#vp-list :is(a,button):focus-visible {outline:2px solid #059669;outline-offset:2px}
+@media(max-height:780px) {
+    #vp-list {--vp-row:54px}
+    #vp-list .vp-search {padding:8px 12px;margin-block:10px}
+    #vp-list h1+p {display:none}
+}
+@media(max-width:740px) {
+    #vp-list .vp-pages {flex-wrap:wrap;justify-content:center}
+}
+</style>
+<script>
+(() => {
+    const root = document.getElementById('vp-list');
+    const table = () => root.querySelector('.vp-table');
+    const dismiss = () => root.querySelector('.vp-panel:popover-open')?.hidePopover();
+    root.addEventListener('toggle', event => {
+        const panel = event.target;
+        if (!panel.matches('.vp-panel') || event.newState !== 'open') return;
+        const b = panel.previousElementSibling.getBoundingClientRect();
+        const below = innerHeight - b.bottom - 16, above = b.top - 16;
+        const up = below < Math.min(300,panel.scrollHeight) && above > below;
+        panel.style.maxHeight = Math.min(340,Math.max(80,up ? above : below)) + 'px';
+        panel.style.left = Math.max(10,Math.min(b.left,innerWidth-panel.offsetWidth-12))+'px';
+        panel.style.top = (up ? b.top-panel.offsetHeight-6 : b.bottom+6)+'px';
+    }, true);
+    let timer, pending;
+    async function fit() {
+        const box = table();
+        const old = Number(box.dataset.size), total = Number(box.dataset.total);
+        const input = root.querySelector('input[name="por_pagina"]');
+        input.value=old;
+        if (!total) return;
+        const head = box.querySelector('thead');
+        const bottom = head.getBoundingClientRect().bottom + window.scrollY;
+        const extra = parseFloat(getComputedStyle(root.parentElement).paddingBottom)||0;
+        const footer = box.querySelector('.vp-pages').offsetHeight;
+        const row = Math.max(parseFloat(getComputedStyle(root).getPropertyValue('--vp-row')),
+            ...Array.from(box.querySelectorAll('tbody tr:not(:has([colspan]))'), tr=>tr.getBoundingClientRect().height));
+        const wrap=head.closest('table').parentElement;
+        const bar=wrap.offsetHeight-wrap.clientHeight;
+        const n = Math.max(1,Math.min(30,Math.floor((innerHeight-bottom-footer-extra-bar-12)/row)));
+        if (n === old || (total <= old && total <= n && Number(box.dataset.page)===1)) return;
+        const url = new URL(location.href);
+        const start = Math.min(total-1,(Number(box.dataset.page)-1)*old);
+        url.searchParams.set('por_pagina',n);
+        url.searchParams.set('page',1+Math.floor(start/n));
+        pending = new AbortController();
+        try {
+            const res = await fetch(url,{signal:pending.signal,headers:{'Accept':'text/html'}});
+            if (!res.ok || res.redirected) return;
+            const next = new DOMParser().parseFromString(await res.text(),'text/html').querySelector('#vp-list .vp-table');
+            if (!next || Number(next.dataset.size)!==n || !box.isConnected) return;
+            box.replaceWith(next);
+            input.value=n;
+            history.replaceState(history.state,'',url);
+        } catch(e) {
+            if (e.name !== 'AbortError') console.warn('Paginação padrão mantida.',e);
+        }
+    }
+    function queueFit() {
+        pending?.abort();
+        clearTimeout(timer);
+        timer=setTimeout(fit,160);
+    }
+    window.addEventListener('resize',()=>{dismiss();queueFit();});
+    document.addEventListener('scroll',e=>{
+        if(!e.target.closest?.('.vp-panel')) dismiss();
+    },true);
+    document.fonts.ready.then(queueFit);
+})();
+</script>
 
 @endsection
