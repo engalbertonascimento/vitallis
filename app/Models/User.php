@@ -506,6 +506,14 @@ class User extends Authenticatable
         ];
     }
 
+    public function serviceLocations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(ServiceLocation::class, 'service_location_user')
+            ->withPivot('active')
+            ->withTimestamps();
+    }
+
+
     public function profile(): HasOne
     {
         return $this->hasOne(UserProfile::class);
@@ -535,12 +543,4 @@ class User extends Authenticatable
     {
         return $this->hasMany(UserPasswordResetLog::class, 'reset_by_user_id');
     }
-
-    public function serviceLocations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
-    {
-        return $this->belongsToMany(ServiceLocation::class, 'service_location_user')
-            ->withPivot('active')
-            ->withTimestamps();
-    }
-
 }

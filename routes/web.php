@@ -759,15 +759,6 @@ Route::middleware([
     [\App\Http\Controllers\PrescriptionPrintController::class, 'show']
 )->name('medical-prescriptions.print');
 
-// Gestão de credenciais: fluxo independente da edição cadastral.
-Route::middleware('auth')->group(function () {
-    Route::get('/alterar-senha', [\App\Http\Controllers\Auth\ChangePasswordController::class, 'create'])->name('password.change');
-    Route::post('/alterar-senha', [\App\Http\Controllers\Auth\ChangePasswordController::class, 'store'])
-        ->middleware('throttle:5,15')->name('password.change.store');
-    Route::post('/usuarios/{user}/redefinir-senha', [UserController::class, 'resetPassword'])
-        ->middleware(['permission:users.password.reset', 'vitallis.admin', 'throttle:5,1'])->name('users.reset-password');
-});
-
 /*
 |--------------------------------------------------------------------------
 | Solicitações de Exames
@@ -902,3 +893,26 @@ Route::post(
     'permission:warehouse.inventory.manage',
     'permission:warehouse.inventory.approve',
 ])->name('warehouse.inventories.approve');
+
+// Gestão de credenciais: fluxo independente da edição cadastral.
+Route::middleware('auth')->group(function () {
+    Route::get('/alterar-senha', [\App\Http\Controllers\Auth\ChangePasswordController::class, 'create'])->name('password.change');
+    Route::post('/alterar-senha', [\App\Http\Controllers\Auth\ChangePasswordController::class, 'store'])
+        ->middleware('throttle:5,15')->name('password.change.store');
+    Route::post('/usuarios/{user}/redefinir-senha', [UserController::class, 'resetPassword'])
+        ->middleware(['permission:users.password.reset', 'vitallis.admin', 'throttle:5,1'])->name('users.reset-password');
+});
+
+// Patrimônio
+Route::middleware(['auth'])->group(function () {
+
+    Route::get(
+        '/patrimonio/unidades/{unit}/bens',
+        [\App\Http\Controllers\AssetController::class, 'index']
+    )->name('assets.index');
+
+    Route::post(
+        '/patrimonio/unidades/{unit}/bens',
+        [\App\Http\Controllers\AssetController::class, 'store']
+    )->name('assets.store');
+});
