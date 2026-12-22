@@ -161,13 +161,70 @@
             @endphp
 
             @if($canSeeWarehouse)
-                <a href="{{ route('warehouse.index') }}"
-                   class="flex items-center rounded-lg px-4 py-3 text-sm transition
-                   {{ request()->routeIs('warehouse.*')
-                        ? 'bg-emerald-700 font-medium'
-                        : 'text-emerald-50 hover:bg-emerald-700' }}">
-                    Almoxarifado
-                </a>
+                <details class="group space-y-1">
+
+                    <summary
+                        class="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-emerald-50 transition hover:bg-emerald-700">
+                        <span>Almoxarifado</span>
+                        <span class="text-xs transition group-open:rotate-90">▶</span>
+                    </summary>
+
+                    <div class="space-y-1 pl-4">
+
+                        <a href="{{ route('warehouse.index') }}"
+                           class="block rounded-lg px-4 py-2 text-sm text-emerald-100 hover:bg-emerald-700">
+                            Estoque
+                        </a>
+
+                        <a href="{{ route('warehouse.inventories.index', ['unit' => request('unit_id', 1)]) }}"
+                           class="block rounded-lg px-4 py-2 text-sm text-emerald-100 hover:bg-emerald-700">
+                            Inventário
+                        </a>
+
+                        <span class="block cursor-not-allowed rounded-lg px-4 py-2 text-sm text-emerald-300/60"
+                              title="Funcionalidade em desenvolvimento">
+                            Movimentações
+                        </span>
+
+                        <span class="block cursor-not-allowed rounded-lg px-4 py-2 text-sm text-emerald-300/60"
+                              title="Funcionalidade em desenvolvimento">
+                            Relatórios
+                        </span>
+
+                    </div>
+                </details>
+            @endif
+
+            {{-- Patrimônio --}}
+            @php
+                $canSeeAssets = $user->hasPermission('assets.view');
+            @endphp
+
+            @if($canSeeAssets)
+                <details class="group space-y-1">
+
+                    <summary
+                        class="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-emerald-50 transition hover:bg-emerald-700">
+                        <span>Patrimônio</span>
+                        <span class="text-xs transition group-open:rotate-90">▶</span>
+                    </summary>
+
+                    <div class="space-y-1 pl-4">
+
+                        @foreach([
+                            'Bens Patrimoniais',
+                            'Inventário Patrimonial',
+                            'Movimentações',
+                            'Relatórios'
+                        ] as $label)
+                            <span class="block cursor-not-allowed rounded-lg px-4 py-2 text-sm text-emerald-300/60"
+                                  title="Funcionalidade em desenvolvimento">
+                                {{ $label }}
+                            </span>
+                        @endforeach
+
+                    </div>
+                </details>
             @endif
 
             @if($canSeeRoles)
