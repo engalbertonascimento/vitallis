@@ -82,6 +82,12 @@ class User extends Authenticatable
         ?int $networkId = null,
         ?int $unitId = null
     ): bool {
+        $work = \App\Services\WorkContext::current($this);
+        if ($work) {
+            return $this->active && $work->slug === $roleSlug
+                && ($networkId === null || $networkId === $work->network_id)
+                && ($unitId === null || $unitId === $work->unit_id);
+        }
         $query = DB::table('role_user')
             ->join(
                 'roles',
@@ -166,6 +172,11 @@ class User extends Authenticatable
          * Quando o contexto não é informado explicitamente,
          * utiliza a unidade ativa da sessão ou user_contexts.
          */
+        $work = \App\Services\WorkContext::current($this);
+        if ($work && (($networkId !== null && $networkId !== $work->network_id)
+            || ($unitId !== null && $unitId !== $work->unit_id))) {
+            return false;
+        }
         $context = $this->resolvePermissionContext(
             $networkId,
             $unitId
@@ -217,6 +228,9 @@ class User extends Authenticatable
             $unitId
         );
 
+        if ($work) {
+            $roleIds = $roleIds->intersect([$work->role_id]);
+        }
         if ($roleIds->isEmpty()) {
             return false;
         }

@@ -119,6 +119,8 @@ aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
 
         {{-- ADMINISTRAÇÃO --}}
         @if(
+            $user->hasPermission('warehouse.view') ||
+            $user->hasPermission('assets.view') ||
             $user->hasPermission('users.view') ||
             $user->hasPermission('unit.view') ||
             $canSeeRoles ||
@@ -173,6 +175,7 @@ aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
             @php
                 $canSeeWarehouse = $user->hasPermission('warehouse.view')
                     && \App\Models\UnitSetting::query()
+                        ->when(!$user->isVitallisAdmin(), fn($q) => $q->where('unit_id',session('active_unit_id')))
                         ->where('has_warehouse', true)
                         ->exists();
             @endphp
@@ -193,10 +196,12 @@ aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
                             Estoque
                         </a>
 
-                        <a href="{{ route('warehouse.inventories.index', ['unit' => request('unit_id', 1)]) }}"
+                        @if($user->hasPermission('warehouse.inventory.manage'))
+                        <a href="{{ route('warehouse.inventories.index', ['unit' => session('active_unit_id') ?: request('unit_id', 1)]) }}"
                            class="block rounded-lg px-4 py-2 text-sm text-emerald-100 hover:bg-emerald-700">
                             Inventário
                         </a>
+                        @endif
 
                         <span class="block cursor-not-allowed rounded-lg px-4 py-2 text-sm text-emerald-300/60"
                               title="Funcionalidade em desenvolvimento">

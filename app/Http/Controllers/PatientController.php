@@ -956,19 +956,7 @@ class PatientController extends Controller
                 ->all();
         }
 
-        return DB::table('role_user')
-            ->where(
-                'user_id',
-                $user->id
-            )
-            ->where('active', true)
-            ->whereNotNull('network_id')
-            ->distinct()
-            ->pluck('network_id')
-            ->map(
-                fn ($id) => (int) $id
-            )
-            ->all();
+        return [(int) $request->session()->get('active_network_id')];
     }
 
     /**
@@ -1016,73 +1004,8 @@ class PatientController extends Controller
             ]);
         }
 
-        $links = DB::table('role_user')
-            ->where(
-                'user_id',
-                $user->id
-            )
-            ->where('active', true)
-            ->whereNotNull('network_id')
-            ->get([
-                'network_id',
-                'unit_id',
-            ]);
-
-        $networkWideIds = $links
-            ->whereNull('unit_id')
-            ->pluck('network_id')
-            ->map(
-                fn ($id) => (int) $id
-            )
-            ->unique()
-            ->values()
-            ->all();
-
-        $specificUnitIds = $links
-            ->whereNotNull('unit_id')
-            ->pluck('unit_id')
-            ->map(
-                fn ($id) => (int) $id
-            )
-            ->unique()
-            ->values()
-            ->all();
-
-        $query->where(
-            function (
-                Builder $unitQuery
-            ) use (
-                $networkWideIds,
-                $specificUnitIds
-            ) {
-                if ($networkWideIds !== []) {
-                    $unitQuery->whereIn(
-                        'network_id',
-                        $networkWideIds
-                    );
-                }
-
-                if ($specificUnitIds !== []) {
-                    $method = $networkWideIds !== []
-                        ? 'orWhereIn'
-                        : 'whereIn';
-
-                    $unitQuery->{$method}(
-                        'id',
-                        $specificUnitIds
-                    );
-                }
-
-                if (
-                    $networkWideIds === []
-                    && $specificUnitIds === []
-                ) {
-                    $unitQuery->whereRaw(
-                        '1 = 0'
-                    );
-                }
-            }
-        );
+        $query->whereKey($request->session()->get('active_unit_id'))
+            ->where('network_id', $request->session()->get('active_network_id'));
 
         return $query->get([
             'id',
@@ -1229,6 +1152,7 @@ class PatientController extends Controller
         /*
          * Fallback para o contexto persistido.
          */
+        if ($request->user()->isVitallisAdmin()) return null;
         $context = DB::table('user_contexts')
             ->where(
                 'user_id',

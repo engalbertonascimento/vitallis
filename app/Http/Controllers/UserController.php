@@ -20,7 +20,8 @@ class UserController extends Controller
         if ($actor->isVitallisAdmin()) {
             return ['global' => true, 'networks' => [], 'units' => []];
         }
-        $links = DB::table('role_user')->join('roles', 'roles.id', '=', 'role_user.role_id')
+        $links = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)->join('roles', 'roles.id', '=', 'role_user.role_id')
             ->where('role_user.user_id', $actor->id)->where('role_user.active', true)
             ->where('roles.active', true)->whereNull('roles.deleted_at')
             ->get(['roles.slug', 'role_user.network_id', 'role_user.unit_id']);

@@ -32,6 +32,7 @@ class RolePermissionController extends Controller
 
         if (! $isGlobalAdmin) {
             $managedNetworkIds = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
                 ->join('roles', 'roles.id', '=', 'role_user.role_id')
                 ->where('role_user.user_id', $user->id)
                 ->where('role_user.active', true)
@@ -44,6 +45,7 @@ class RolePermissionController extends Controller
                 ->all();
 
             $managedUnitIds = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
                 ->join('roles', 'roles.id', '=', 'role_user.role_id')
                 ->where('role_user.user_id', $user->id)
                 ->where('role_user.active', true)
@@ -967,6 +969,7 @@ class RolePermissionController extends Controller
         }
 
         $networkAdmin = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
             ->join('roles', 'roles.id', '=', 'role_user.role_id')
             ->where('role_user.user_id', $user->id)
             ->where('role_user.active', true)
@@ -977,6 +980,7 @@ class RolePermissionController extends Controller
             ->exists();
 
         $unitManager = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
             ->join('roles', 'roles.id', '=', 'role_user.role_id')
             ->where('role_user.user_id', $user->id)
             ->where('role_user.active', true)
