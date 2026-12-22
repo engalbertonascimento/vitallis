@@ -902,3 +902,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/usuarios/{user}/redefinir-senha', [UserController::class, 'resetPassword'])
         ->middleware(['permission:users.password.reset', 'vitallis.admin', 'throttle:5,1'])->name('users.reset-password');
 });
+
+// Patrimônio
+Route::middleware(['auth'])->group(function () {
+
+    Route::get(
+        '/patrimonio/unidades/{unit}/bens',
+        [\App\Http\Controllers\AssetController::class, 'index']
+    )->name('assets.index');
+
+    Route::post(
+        '/patrimonio/unidades/{unit}/bens',
+        [\App\Http\Controllers\AssetController::class, 'store']
+    )->name('assets.store');
+});
