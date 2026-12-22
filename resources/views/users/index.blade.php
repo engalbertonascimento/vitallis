@@ -135,11 +135,6 @@
 
                     @forelse($users as $item)
 
-                        @php
-                            $activeRole = $item->roles
-                                ->first(fn ($role) => (bool) $role->pivot->active);
-                        @endphp
-
                         <tr class="hover:bg-slate-50">
 
                             {{-- Usuário --}}
@@ -168,65 +163,17 @@
                             </td>
 
 
-                            {{-- Função --}}
                             <td class="px-6 py-4">
-
-                                @if($activeRole)
-
-                                    <span class="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                                        {{ $activeRole->name }}
-                                    </span>
-
-                                @else
-
-                                    <span class="text-sm text-slate-400">
-                                        Sem função
-                                    </span>
-
-                                @endif
-
+                                @forelse($item->roles as $role)
+                                    <span class="mb-1 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">{{ $role->name }}</span>
+                                @empty
+                                    <span class="text-sm text-slate-400">Sem função</span>
+                                @endforelse
                             </td>
-
-
-                            {{-- Contexto --}}
-                            <td class="px-6 py-4">
-
-                                @if($activeRole)
-
-                                    @if($activeRole->slug === 'vitallis-admin')
-
-                                        <p class="text-sm font-medium text-slate-700">
-                                            Plataforma Vitallis
-                                        </p>
-
-                                        <p class="mt-1 text-xs text-slate-400">
-                                            Acesso global
-                                        </p>
-
-                                    @else
-
-                                        <p class="text-sm text-slate-700">
-                                            Rede:
-                                            {{ $activeRole->pivot->network_id ?? 'Não definida' }}
-                                        </p>
-
-                                        <p class="mt-1 text-xs text-slate-500">
-                                            Unidade:
-                                            {{ $activeRole->pivot->unit_id ?? 'Todas' }}
-                                        </p>
-
-                                    @endif
-
-                                @else
-
-                                    <span class="text-sm text-slate-400">
-                                        Nenhum contexto ativo
-                                    </span>
-
-                                @endif
-
+                            <td class="px-6 py-4 text-sm text-slate-600">
+                                {{ $item->roles->count() }} vínculo(s) ativo(s)
+                                @if($item->isVitallisAdmin())<p class="text-xs text-emerald-700">Acesso global</p>@endif
                             </td>
-
 
                             {{-- Status --}}
                             <td class="px-6 py-4">
@@ -253,7 +200,7 @@
 
                                 <div class="flex items-center justify-end gap-2">
 
-                                    @if(auth()->user()->hasPermission('users.update'))
+                                    @if(auth()->user()->hasPermission('users.update') && ($manageable[$item->id] ?? false))
 
                                         <a
                                             href="{{ route('users.edit', $item) }}"
