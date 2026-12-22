@@ -38,4 +38,10 @@ class Unit extends Model
     {
         return $this->belongsTo(Network::class);
     }
+
+    public function settings(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(UnitSetting::class);
+    }
+
 }

@@ -1,1 +1,159 @@
-@include('patients.record._placeholder')
+@php
+    $currentEncounter = $medicalEncounters->firstWhere('status', 'in_progress');
+
+    $requests = \App\Models\MedicalExamRequest::query()
+        ->with(['items', 'professional', 'unit'])
+        ->where('patient_id', $patient->id)
+        ->where('network_id', $context?->network_id ?? -1)
+        ->where('unit_id', $context?->unit_id ?? -1)
+        ->latest('requested_at')
+        ->get();
+
+    $canCreate = $currentEncounter
+        && auth()->user()->hasPermission('exams.create')
+        && (int) $currentEncounter->professional_user_id === (int) auth()->id();
+@endphp
+
+<div id="exams-root" class="w-full min-w-0 space-y-5 p-4">
+
+    <div class="flex items-center justify-between gap-4">
+        <div>
+            <h2 class="text-lg font-semibold text-slate-900">Solicitação de Exames</h2>
+            <p class="text-sm text-slate-500">Exames solicitados nesta unidade.</p>
+        </div>
+
+        @if($canCreate)
+            <button type="button" id="exam-create"
+                class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">
+                Solicitar Exames
+            </button>
+        @endif
+    </div>
+
+    @if($canCreate)
+        <section id="exam-editor" class="hidden rounded-xl border border-emerald-200 p-4">
+            <form method="POST"
+                action="{{ route('medical-exams.store', $currentEncounter) }}"
+                class="space-y-4">
+                @csrf
+
+                <div>
+                    <label class="text-sm font-semibold">Prioridade</label>
+                    <select name="priority" required
+                        class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm">
+                        <option value="routine">Rotina</option>
+                        <option value="urgent">Urgente</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div>
+                        <label class="text-sm font-semibold">Categoria</label>
+                        <select name="items[0][exam_category]" required
+                            class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm">
+                            <option value="">Selecione</option>
+                            <option value="laboratory">Laboratorial</option>
+                            <option value="imaging">Imagem</option>
+                            <option value="cardiology">Cardiologia</option>
+                            <option value="neurology">Neurologia</option>
+                            <option value="other">Outro</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-sm font-semibold">Exame</label>
+                        <input name="items[0][exam_name]" required
+                            placeholder="Nome do exame"
+                            class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-sm font-semibold">Orientações específicas</label>
+                    <textarea name="items[0][instructions]" rows="2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"></textarea>
+                </div>
+
+                <div>
+                    <label class="text-sm font-semibold">Justificativa clínica</label>
+                    <textarea name="clinical_justification" rows="2"
+                        class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"></textarea>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="submit"
+                        class="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white">
+                        Registrar Solicitação
+                    </button>
+                </div>
+            </form>
+        </section>
+    @endif
+
+    <section class="border-t border-slate-200 pt-5">
+        <h3 class="font-semibold text-slate-900">Histórico de Solicitações</h3>
+
+        @forelse($requests as $examRequest)
+            <details class="mt-3 rounded-lg border border-slate-200">
+                <summary class="cursor-pointer p-4 text-sm font-semibold">
+                    {{ $examRequest->requested_at->format('d/m/Y H:i') }}
+                    • {{ $examRequest->professional?->name }}
+                    • {{ $examRequest->unit?->name }}
+                    • {{ $examRequest->items->count() }} exame(s)
+                </summary>
+
+                <div class="space-y-3 border-t border-slate-200 p-4">
+
+                    <div class="flex justify-end">
+                        <a href="{{ route('medical-exams.print', $examRequest) }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">
+                            Imprimir / Salvar PDF
+                        </a>
+                    </div>
+
+                    <p class="text-sm">
+                        <strong>Prioridade:</strong>
+                        {{ $examRequest->priority === 'urgent' ? 'Urgente' : 'Rotina' }}
+                    </p>
+
+                    @foreach($examRequest->items as $item)
+                        <div class="rounded-lg bg-slate-50 p-3 text-sm">
+                            <strong>{{ $item->exam_name }}</strong>
+
+                            @if($item->instructions)
+                                <p class="mt-1 text-slate-600">{{ $item->instructions }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+
+                    @if($examRequest->clinical_justification)
+                        <p class="text-sm text-slate-600">
+                            <strong>Justificativa:</strong>
+                            {{ $examRequest->clinical_justification }}
+                        </p>
+                    @endif
+                </div>
+            </details>
+        @empty
+            <p class="mt-4 text-sm text-slate-500">
+                Nenhuma solicitação de exames registrada nesta unidade.
+            </p>
+        @endforelse
+    </section>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const root = document.getElementById('exams-root');
+    const button = root?.querySelector('#exam-create');
+    const editor = root?.querySelector('#exam-editor');
+
+    if (button && editor) {
+        button.addEventListener('click', function () {
+            editor.classList.toggle('hidden');
+        });
+    }
+});
+</script>

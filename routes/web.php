@@ -767,3 +767,138 @@ Route::middleware('auth')->group(function () {
     Route::post('/usuarios/{user}/redefinir-senha', [UserController::class, 'resetPassword'])
         ->middleware(['permission:users.password.reset', 'vitallis.admin', 'throttle:5,1'])->name('users.reset-password');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Solicitações de Exames
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:exams.create',
+])->post(
+'/atendimentos-clinicos/{encounter}/exames',
+    [\App\Http\Controllers\MedicalExamRequestController::class, 'store']
+)->name('medical-exams.store');
+
+/*
+|--------------------------------------------------------------------------
+| Impressão de Solicitações de Exames
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:exams.view',
+])->get(
+    '/solicitacoes-exames/{examRequest}/imprimir',
+    [\App\Http\Controllers\MedicalExamPrintController::class, 'show']
+)->name('medical-exams.print');
+
+/*
+|--------------------------------------------------------------------------
+| Configurações Administrativas da Unidade
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth')->group(function () {
+    Route::get(
+        '/unidades/{unit}/configuracoes',
+        [\App\Http\Controllers\UnitSettingController::class, 'edit']
+    )->name('unit-settings.edit');
+
+    Route::put(
+        '/unidades/{unit}/configuracoes',
+        [\App\Http\Controllers\UnitSettingController::class, 'update']
+    )->name('unit-settings.update');
+});
+
+Route::middleware('auth')->get(
+    '/configuracoes-unidades',
+    [\App\Http\Controllers\UnitSettingController::class, 'index']
+)->name('unit-settings.index');
+
+/*
+|--------------------------------------------------------------------------
+| Almoxarifado
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'permission:warehouse.view'])->group(function () {
+    Route::get(
+        '/almoxarifado',
+        [\App\Http\Controllers\WarehouseController::class, 'index']
+    )->name('warehouse.index');
+
+    Route::post(
+        '/almoxarifado/materiais',
+        [\App\Http\Controllers\WarehouseController::class, 'storeItem']
+    )->name('warehouse.items.store');
+
+    Route::post(
+        '/almoxarifado/entradas',
+        [\App\Http\Controllers\WarehouseController::class, 'storeEntry']
+    )->name('warehouse.entries.store');
+
+    Route::post(
+        '/almoxarifado/saidas',
+        [\App\Http\Controllers\WarehouseController::class, 'storeExit']
+    )->name('warehouse.exits.store');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Inventário do Almoxarifado
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+])->group(function () {
+    Route::get(
+        '/almoxarifado/unidades/{unit}/inventarios',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'index']
+    )->name('warehouse.inventories.index');
+
+    Route::post(
+        '/almoxarifado/unidades/{unit}/inventarios',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'store']
+    )->name('warehouse.inventories.store');
+});
+
+Route::middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+])->group(function () {
+    Route::get(
+        '/almoxarifado/unidades/{unit}/inventarios/{inventory}',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'show']
+    )->name('warehouse.inventories.show');
+
+    Route::put(
+        '/almoxarifado/unidades/{unit}/inventarios/{inventory}/conferencia',
+        [\App\Http\Controllers\WarehouseInventoryController::class, 'saveCount']
+    )->name('warehouse.inventories.count');
+});
+
+// Almoxarifado - Conclusão da conferência
+Route::post(
+    '/almoxarifado/unidades/{unit}/inventarios/{inventory}/concluir',
+    [\App\Http\Controllers\WarehouseInventoryController::class, 'submit']
+)->middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+    'permission:warehouse.inventory.submit',
+])->name('warehouse.inventories.submit');
+
+// Almoxarifado - Aprovação do inventário
+Route::post(
+    '/almoxarifado/unidades/{unit}/inventarios/{inventory}/aprovar',
+    [\App\Http\Controllers\WarehouseInventoryController::class, 'approve']
+)->middleware([
+    'auth',
+    'permission:warehouse.inventory.manage',
+    'permission:warehouse.inventory.approve',
+])->name('warehouse.inventories.approve');
