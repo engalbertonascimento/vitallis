@@ -627,10 +627,15 @@ public function checkin(
         );
     }
 
-    $appointment->update([
-        'status' => 'waiting',
-        'checked_in_at' => now(),
-    ]);
+    DB::transaction(function () use ($appointment, $request, $context) {
+        $locked = Appointment::query()->whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+        if (!in_array($locked->status, ['scheduled','confirmed'])) {
+            throw ValidationException::withMessages(['appointment'=>'Chegada já registrada.']);
+        }
+        $at=now();
+        $locked->update(['status'=>'waiting','checked_in_at'=>$at]);
+        \App\Services\PatientMovement::enter($locked,$request->user()->id,'arrival',$at,null);
+    });
 
     return back()->with(
         'success',
@@ -760,6 +765,7 @@ public function start(
             }
 
             $startedAt = now();
+            \App\Services\PatientMovement::enter($lockedAppointment,$user->id,'medical',$startedAt,$lockedAppointment->schedule?->service_location_id);
 
             $lockedAppointment->update([
                 'status' => 'in_progress',
@@ -899,6 +905,7 @@ public function complete(
             }
 
             $completedAt = now();
+            \App\Services\PatientMovement::close($lockedAppointment,$user->id,$completedAt);
 
             $lockedAppointment->update([
                 'status' => 'completed',

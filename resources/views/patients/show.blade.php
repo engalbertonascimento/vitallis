@@ -10,7 +10,18 @@
     $clinical = $ok('medical_records.view');
     $canNursing = $clinical && $ok('medical_records.nursing.view');
     $canSummary = $clinical && $ok('medical_records.summary.view');
-    $canAllergies = $canNursing && $ok('medical_records.allergies.view');
+    $canAllergies = $canNursing && $ok('medical_records.allergies.view'); // Dados textuais do acolhimento.
+    $conditionsService = \App\Services\PatientConditions::class;
+    $canProblems = $conditionsService::permission($actor, 'problem');
+    $canStructuredAllergies = $conditionsService::permission($actor, 'allergy');
+    $conditionsScope = ($canProblems || $canStructuredAllergies) ? $conditionsService::scope($patient, $actor) : null;
+    $activeStructuredAllergies = collect();
+    $allergyReview = null;
+    if ($conditionsScope && $canStructuredAllergies) {
+        $activeStructuredAllergies = $conditionsService::entries($patient, $conditionsScope)
+            ->where('kind','allergy')->where('status','active')->orderBy('label')->get();
+        $allergyReview = $conditionsService::reviews($patient, $conditionsScope)->orderByDesc('id')->first();
+    }
     $sections = [
         'summary' => ['Resumo', $canSummary],
         'nursing' => ['Acolhimento', $canNursing],
@@ -18,8 +29,8 @@
         'evolutions' => ['Evoluções', $clinical && $ok('medical_records.evolutions.view')],
         'prescriptions' => ['Prescrições', $clinical && $ok('prescriptions.view')],
         'exams' => ['Exames', $clinical && $ok('exams.view')],
-        'allergies' => ['Alergias', $canAllergies],
-        'encounters' => ['Atendimentos', $clinical && $ok('medical_records.encounters.view')],
+        'conditions' => ['Problemas e alergias', $canProblems || $canStructuredAllergies],
+        'journey' => ['Jornada', $clinical && $ok('medical_records.encounters.view')],
         'registration' => ['Cadastro', $ok('patients.registration.view')],
     ];
     $displayName = $patient->social_name ?: $patient->name;
@@ -27,15 +38,21 @@
     $unitName = $context ? \App\Models\Unit::whereKey($context->unit_id)->where('network_id',$context->network_id)->value('name') : null;
     $visible = array_filter($sections,fn($entry)=>$entry[1]);
     $activeTab = request('tab',array_key_first($visible));
+    if ($activeTab === 'encounters') $activeTab = 'journey';
+    if (in_array($activeTab, ['allergies','diagnoses'], true)) $activeTab = 'conditions';
     abort_unless(is_string($activeTab) && isset($visible[$activeTab]),403,'Aba indisponível para este perfil.');
     $tabLabel = $visible[$activeTab][0];
     $latest = null;
     $alerts = collect();
-    if ($context && $canNursing && in_array($activeTab,['summary','allergies'],true)) {
+    if ($context && $canNursing && ($activeTab==='summary' || $canAllergies)) {
         $source = \App\Models\NursingAssessment::query()->where('patient_id',$patient->id)
             ->where('unit_id',$context->unit_id)->where('network_id',$context->network_id)->latest('created_at')->orderByDesc('id');
         if ($activeTab==='summary') $latest = (clone $source)->first();
-        if ($canAllergies) $alerts = $source->whereNotNull('allergies')->whereRaw("trim(allergies) <> ''")->get(['created_at','allergies']);
+        if ($canAllergies) {
+            $legacyQuery = $source->whereNotNull('allergies')->whereRaw("trim(allergies) <> ''");
+            if ($activeTab!=='conditions') $legacyQuery->limit(1);
+            $alerts = $legacyQuery->get(['created_at','allergies']);
+        }
     }
 @endphp
 <style>
@@ -75,7 +92,7 @@
 #vr .vt-view{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#ecfdf5;border-radius:9px;color:#065f46;margin-top:12px;font-size:13px}
 #vr .vt-view a{text-decoration:underline}
 </style>
-<div id="vr">
+<div id="vr" @if($activeTab==='summary') class="vr-compact-summary" @endif>
  <section class="vr-id">
   <div class="vr-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($displayName,0,1)) }}</div>
   <div class="vr-name"><h1>{{ $displayName }}</h1><p>Nº {{ $patient->id }} · {{ $patient->birth_date?->format('d/m/Y') ?? 'Nascimento não informado' }} @if($patient->birth_date) · {{ $patient->birth_date->age }} anos @endif</p></div>
@@ -87,6 +104,18 @@
    <span class="vr-warn">Inativo</span>
   @endif
  </section>
+ @if($activeTab!=='summary' && $conditionsScope && $canStructuredAllergies && ($activeStructuredAllergies->isNotEmpty() || $alerts->isNotEmpty()))
+    <div class="vr-alert" role="status">
+        <b>{{ $activeStructuredAllergies->isNotEmpty() ? 'Atenção: alergias ativas registradas nesta unidade' : 'Atenção: há informação sobre alergias no acolhimento' }}</b>
+        @if($activeStructuredAllergies->isNotEmpty())
+            <p>{{ $activeStructuredAllergies->pluck('label')->implode(' · ') }}</p>
+        @endif
+        @if($alerts->isNotEmpty())
+            <p>Há também relatos de alergias no acolhimento. Confira os registros originais.</p>
+        @endif
+        <a href="{{ route('patients.show',['patient'=>$patient->id,'tab'=>'conditions']) }}" style="color:#794112;text-decoration:underline;font-weight:600">Consultar problemas e alergias</a>
+    </div>
+ @endif
  <nav class="vr-tabs"  aria-label="Seções do prontuário">
  @foreach($visible as $key=>$entry)
     <a href="{{ route('patients.show',['patient'=>$patient->id,'tab'=>$key]) }}" @if($key===$activeTab) aria-current="page" @endif>{{ $entry[0] }}</a>
@@ -96,47 +125,11 @@
  @if(!$context && $activeTab!=='registration')
     <div class="vr-content">Selecione a rede e a unidade para consultar os dados clínicos.</div>
  @elseif($activeTab==='summary')
-    <div class="vr-content">
-      <h2>Resumo clínico</h2>
-      @if($canNursing)
-       <p class="vr-caption">{{ $latest ? 'Último acolhimento nesta unidade em '.$latest->created_at->format('d/m/Y · H:i') : 'Nenhum acolhimento registrado nesta unidade.' }}</p>
-       @if($canAllergies)
-       <div class="vr-alert"><b>Alergias informadas</b><p>{{ $alerts->first()?->allergies ?? 'Sem informação registrada.' }}</p>
-       @if($alerts->isNotEmpty())<small>Último registro em {{ $alerts->first()->created_at->format('d/m/Y H:i') }} · Consulte o histórico em Alergias.</small>@endif
-       </div>
-       @endif
-       @if($latest)
-       <div class="vr-grid">
-         @foreach(['Pressão (mmHg)'=>$latest->blood_pressure,'FC (bpm)'=>$latest->heart_rate,'Saturação (%)'=>$latest->oxygen_saturation,'Temperatura (°C)'=>$latest->temperature,'Peso (kg)'=>$latest->weight,'Altura (cm)'=>$latest->height] as $label=>$value)
-          <div><small>{{ $label }}</small><b>{{ $value ?? '—' }}</b></div>
-         @endforeach
-       </div>
-       <div class="vr-notes">
-        @foreach(['Queixa principal'=>$latest->chief_complaint,'Medicamentos em uso'=>$latest->current_medications,'Antecedentes'=>$latest->medical_history,'Hábitos de vida'=>$latest->lifestyle] as $label=>$value)
-        <div><h3>{{ $label }}</h3><p>{{ filled($value) ? $value : 'Não informado' }}</p></div>
-        @endforeach
-       </div>
-       @endif
-      @else
-        <p class="vr-caption">Seu perfil não permite consultar os dados do acolhimento.</p>
-      @endif
-    </div>
- @elseif($activeTab==='allergies')
-    <div class="vr-content"><h2>Alergias</h2><p class="vr-caption">Registros dos acolhimentos desta unidade, do mais recente ao mais antigo.</p>
-    @forelse($alerts as $alert)
-      <div class="vr-alert"><b>{{ $alert->created_at->format('d/m/Y H:i') }}</b><p>{{ $alert->allergies }}</p></div>
-    @empty
-      <p>Sem informação registrada.</p>
-    @endforelse
-    </div>
- @elseif($activeTab==='encounters')
-    <div class="vr-content"><h2>Atendimentos nesta unidade</h2>
-    @forelse($medicalEncounters as $visit)
-       <div class="vr-visit"><b>{{ $visit->started_at?->format('d/m/Y H:i') }}</b><span>{{ $visit->professional?->name }}</span><span>{{ $visit->specialty?->name }}</span><span>{{ ['in_progress'=>'Em atendimento','completed'=>'Finalizado','cancelled'=>'Cancelado'][$visit->status] ?? 'Outro' }}</span></div>
-    @empty
-       <p>Nenhum atendimento registrado nesta unidade.</p>
-    @endforelse
-    </div>
+    @include('patients.record.summary')
+ @elseif($activeTab==='conditions')
+    @include('patients.record.conditions')
+ @elseif($activeTab==='journey')
+    @include('patients.record.journey')
  @else
     @include('patients.record.'.$activeTab)
  @endif
@@ -183,6 +176,7 @@
  const active=document.querySelector('#vr .vr-tabs a[aria-current="page"]');
  if(!active)return;
  const tab=new URL(active.href).searchParams.get('tab'),title=active.textContent.trim();
+ if(tab==='conditions'||tab==='summary'||tab==='journey')return; // A aba possui navegação e formulários próprios.
  const make=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text)x.textContent=text;return x};
  const clean=s=>String(s||'').replace(/\s+/g,' ').trim();
  const fold=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
