@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
@@ -40,6 +42,10 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'active' => 'boolean',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
+            'password_reset_at' => 'datetime',
+            'temporary_password_expires_at' => 'datetime',
         ];
     }
 
@@ -76,6 +82,12 @@ class User extends Authenticatable
         ?int $networkId = null,
         ?int $unitId = null
     ): bool {
+        $work = \App\Services\WorkContext::current($this);
+        if ($work) {
+            return $this->active && $work->slug === $roleSlug
+                && ($networkId === null || $networkId === $work->network_id)
+                && ($unitId === null || $unitId === $work->unit_id);
+        }
         $query = DB::table('role_user')
             ->join(
                 'roles',
@@ -160,6 +172,11 @@ class User extends Authenticatable
          * Quando o contexto não é informado explicitamente,
          * utiliza a unidade ativa da sessão ou user_contexts.
          */
+        $work = \App\Services\WorkContext::current($this);
+        if ($work && (($networkId !== null && $networkId !== $work->network_id)
+            || ($unitId !== null && $unitId !== $work->unit_id))) {
+            return false;
+        }
         $context = $this->resolvePermissionContext(
             $networkId,
             $unitId
@@ -198,6 +215,27 @@ class User extends Authenticatable
         $permissionId = (int) $permission->id;
 
         /*
+         * Localiza todas as funções ativas aplicáveis
+         * ao contexto atual.
+         *
+         * Um papel pode estar:
+         *
+         * - vinculado especificamente à unidade;
+         * - vinculado à rede inteira, com unit_id NULL.
+         */
+        $roleIds = $this->roleIdsForContext(
+            $networkId,
+            $unitId
+        );
+
+        if ($work) {
+            $roleIds = $roleIds->intersect([$work->role_id]);
+        }
+        if ($roleIds->isEmpty()) {
+            return false;
+        }
+
+        /*
          * 1. Override individual do usuário.
          *
          * A regra mais específica tem precedência.
@@ -223,24 +261,6 @@ class User extends Authenticatable
 
         if ($userOverride !== null) {
             return (bool) $userOverride->allowed;
-        }
-
-        /*
-         * Localiza todas as funções ativas aplicáveis
-         * ao contexto atual.
-         *
-         * Um papel pode estar:
-         *
-         * - vinculado especificamente à unidade;
-         * - vinculado à rede inteira, com unit_id NULL.
-         */
-        $roleIds = $this->roleIdsForContext(
-            $networkId,
-            $unitId
-        );
-
-        if ($roleIds->isEmpty()) {
-            return false;
         }
 
         /*
@@ -507,4 +527,34 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+
+    public function profile(): HasOne
+    {
+        return $this->hasOne(UserProfile::class);
+    }
+
+    public function professionalRegistrations(): HasMany
+    {
+        return $this->hasMany(ProfessionalRegistration::class);
+    }
+
+    public function professionalContracts(): HasMany
+    {
+        return $this->hasMany(ProfessionalContract::class);
+    }
+
+    public function passwordHistories(): HasMany
+    {
+        return $this->hasMany(UserPasswordHistory::class);
+    }
+
+    public function passwordResetLogs(): HasMany
+    {
+        return $this->hasMany(UserPasswordResetLog::class);
+    }
+
+    public function performedPasswordResets(): HasMany
+    {
+        return $this->hasMany(UserPasswordResetLog::class, 'reset_by_user_id');
+    }
 }

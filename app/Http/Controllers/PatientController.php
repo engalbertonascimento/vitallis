@@ -18,6 +18,87 @@ class PatientController extends Controller
     /**
      * Lista somente os pacientes acessíveis ao usuário.
      */
+
+    /** Busca do cabeçalho. Retorna apenas os campos de identificação da lista. */
+    public function quickPatientSearch(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $actor = $request->user();
+        abort_unless($actor->hasPermission('patients.view') && $actor->hasPermission('medical_records.view'), 403);
+        $fields = $request->validate([
+            'name' => ['nullable','string','max:120'],
+            'mother_name' => ['nullable','string','max:120'],
+            'cpf' => ['nullable','digits:11'],
+            'cns' => ['nullable','digits:15'],
+            'phone' => ['nullable','regex:/^[0-9]{8,13}$/'],
+            'birth_date' => ['nullable','date_format:Y-m-d'],
+            'patient_id' => ['nullable','integer','min:1'],
+            'page' => ['nullable','integer','min:1','max:10000'],
+        ]);
+        $page = (int) ($fields['page'] ?? 1);
+        unset($fields['page']);
+        $fields = array_filter($fields, fn($v) => trim((string) $v) !== '');
+        abort_if(!$fields, 422, 'Informe um critério de busca.');
+
+        $query = Patient::query()->select(['patients.id','patients.name','patients.social_name','patients.birth_date']);
+        if (!$actor->isVitallisAdmin()) {
+            $context = $this->activeContext($request);
+            abort_unless($context && in_array((int)$context->network_id, $this->accessibleNetworkIds($request), true), 403);
+            $query->whereHas('networks', fn($net) => $net
+                ->where('networks.id', $context->network_id)
+                ->where('networks.active', true)
+                ->where('patient_network.active', true));
+        }
+
+        $fold = static fn($s) => strtolower(strtr(trim((string)$s), [
+            'Á'=>'a','À'=>'a','Ã'=>'a','Â'=>'a','Ä'=>'a','á'=>'a','à'=>'a','ã'=>'a','â'=>'a','ä'=>'a',
+            'É'=>'e','Ê'=>'e','È'=>'e','Ë'=>'e','é'=>'e','ê'=>'e','è'=>'e','ë'=>'e',
+            'Í'=>'i','Ì'=>'i','Î'=>'i','Ï'=>'i','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i',
+            'Ó'=>'o','Ò'=>'o','Ô'=>'o','Õ'=>'o','Ö'=>'o','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ö'=>'o',
+            'Ú'=>'u','Ù'=>'u','Û'=>'u','Ü'=>'u','ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','Ç'=>'c','ç'=>'c','Ñ'=>'n','ñ'=>'n',
+        ]));
+        $conn = $query->getModel()->getConnection();
+        $sqlite = $conn->getDriverName() === 'sqlite';
+        if ($sqlite) {
+            $pdo = $conn->getReadPdo();
+            $method = method_exists($pdo,'createFunction') ? 'createFunction' : 'sqliteCreateFunction';
+            $pdo->$method('vit_fold', $fold, 1);
+            $pdo->$method('vit_digits', static fn($s) => preg_replace('/[^0-9]/','',(string)$s), 1);
+        }
+        foreach (['name'=>['name','social_name'], 'mother_name'=>['mother_name']] as $key=>$cols) {
+            if (!isset($fields[$key])) continue;
+            $value = trim($fields[$key]);
+            $query->where(function ($q) use ($cols,$value,$sqlite,$fold) {
+                foreach ($cols as $col) {
+                    if ($sqlite) {
+                        $q->orWhereRaw("instr(vit_fold(patients.$col), ?) > 0", [$fold($value)]);
+                    } else {
+                        $q->orWhereRaw("LOWER(patients.$col) LIKE LOWER(?) ESCAPE '!'", ['%'.strtr($value,['!'=>'!!','%'=>'!%','_'=>'!_']).'%']);
+                    }
+                }
+            });
+        }
+        foreach (['cpf'=>['cpf'],'cns'=>['cns'],'phone'=>['phone','mobile_phone']] as $key=>$cols) {
+            if (!isset($fields[$key])) continue;
+            $query->where(function ($q) use ($cols,$fields,$key,$sqlite) {
+                foreach ($cols as $col) {
+                    $expr = $sqlite ? "vit_digits(patients.$col)" : "patients.$col";
+                    $q->orWhereRaw("$expr = ?", [(string)$fields[$key]]);
+                }
+            });
+        }
+        if (isset($fields['birth_date'])) $query->whereDate('patients.birth_date',$fields['birth_date']);
+        if (isset($fields['patient_id'])) $query->whereKey((int)$fields['patient_id']);
+        $result = $query->orderBy('patients.name')->orderBy('patients.id')->simplePaginate(6,['*'],'page',$page);
+        return response()->json([
+            'more'=>$result->hasMorePages(),
+            'items'=>$result->getCollection()->map(static fn($p) => [
+                'id'=>$p->getKey(), 'name'=>$p->social_name ?: $p->name,
+                'birth'=>substr((string)$p->getRawOriginal('birth_date'),0,10),
+                'url'=>route('patients.show', ['patient'=>$p->getKey()], false),
+            ])->values(),
+        ])->header('Cache-Control','private, no-store');
+    }
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -196,7 +277,8 @@ class PatientController extends Controller
                 }
             )
             ->orderBy('name')
-            ->paginate(15)
+            ->orderBy('patients.id')
+            ->paginate(max(1, min(30, $request->integer('por_pagina', 6))))
             ->withQueryString();
 
         $networks = $this->accessibleNetworks(
@@ -874,19 +956,7 @@ class PatientController extends Controller
                 ->all();
         }
 
-        return DB::table('role_user')
-            ->where(
-                'user_id',
-                $user->id
-            )
-            ->where('active', true)
-            ->whereNotNull('network_id')
-            ->distinct()
-            ->pluck('network_id')
-            ->map(
-                fn ($id) => (int) $id
-            )
-            ->all();
+        return [(int) $request->session()->get('active_network_id')];
     }
 
     /**
@@ -934,73 +1004,8 @@ class PatientController extends Controller
             ]);
         }
 
-        $links = DB::table('role_user')
-            ->where(
-                'user_id',
-                $user->id
-            )
-            ->where('active', true)
-            ->whereNotNull('network_id')
-            ->get([
-                'network_id',
-                'unit_id',
-            ]);
-
-        $networkWideIds = $links
-            ->whereNull('unit_id')
-            ->pluck('network_id')
-            ->map(
-                fn ($id) => (int) $id
-            )
-            ->unique()
-            ->values()
-            ->all();
-
-        $specificUnitIds = $links
-            ->whereNotNull('unit_id')
-            ->pluck('unit_id')
-            ->map(
-                fn ($id) => (int) $id
-            )
-            ->unique()
-            ->values()
-            ->all();
-
-        $query->where(
-            function (
-                Builder $unitQuery
-            ) use (
-                $networkWideIds,
-                $specificUnitIds
-            ) {
-                if ($networkWideIds !== []) {
-                    $unitQuery->whereIn(
-                        'network_id',
-                        $networkWideIds
-                    );
-                }
-
-                if ($specificUnitIds !== []) {
-                    $method = $networkWideIds !== []
-                        ? 'orWhereIn'
-                        : 'whereIn';
-
-                    $unitQuery->{$method}(
-                        'id',
-                        $specificUnitIds
-                    );
-                }
-
-                if (
-                    $networkWideIds === []
-                    && $specificUnitIds === []
-                ) {
-                    $unitQuery->whereRaw(
-                        '1 = 0'
-                    );
-                }
-            }
-        );
+        $query->whereKey($request->session()->get('active_unit_id'))
+            ->where('network_id', $request->session()->get('active_network_id'));
 
         return $query->get([
             'id',
@@ -1147,6 +1152,7 @@ class PatientController extends Controller
         /*
          * Fallback para o contexto persistido.
          */
+        if ($request->user()->isVitallisAdmin()) return null;
         $context = DB::table('user_contexts')
             ->where(
                 'user_id',

@@ -75,7 +75,10 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('login.store') }}" class="space-y-5">
+                @if(session('success'))
+                    <div class="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('success') }}</div>
+                @endif
+                <form method="POST"  action="{{ route('login.store') }}" class="space-y-5">
 
                     @csrf
 
@@ -134,16 +137,6 @@
                             class="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                         >
                     </div>
-
-                    <label class="flex items-center gap-3 text-sm text-slate-600">
-                        <input
-                            type="checkbox"
-                            name="remember"
-                            class="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
-                        >
-
-                        Manter conectado
-                    </label>
 
                     <button
                         type="submit"

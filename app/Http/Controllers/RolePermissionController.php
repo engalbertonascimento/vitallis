@@ -32,6 +32,7 @@ class RolePermissionController extends Controller
 
         if (! $isGlobalAdmin) {
             $managedNetworkIds = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
                 ->join('roles', 'roles.id', '=', 'role_user.role_id')
                 ->where('role_user.user_id', $user->id)
                 ->where('role_user.active', true)
@@ -44,6 +45,7 @@ class RolePermissionController extends Controller
                 ->all();
 
             $managedUnitIds = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
                 ->join('roles', 'roles.id', '=', 'role_user.role_id')
                 ->where('role_user.user_id', $user->id)
                 ->where('role_user.active', true)
@@ -223,6 +225,13 @@ class RolePermissionController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if (!$request->user()->isVitallisAdmin()) {
+            $grants=$request->input('permissions',[]);
+            abort_unless(is_array($grants) && count(array_filter($grants,'is_scalar'))===count($grants),422);
+            abort_if(Permission::whereIn('id',$grants)->whereIn('slug',[
+                'medical_records.supervise','medical_records.write_outside_encounter',
+            ])->exists(),403);
+        }
         $validated = $request->validate([
             'name' => [
                 'required',
@@ -699,6 +708,7 @@ class RolePermissionController extends Controller
          */
         if (! $request->user()->isVitallisAdmin()) {
             $restrictedSlugs = [
+                'medical_records.supervise','medical_records.write_outside_encounter',
                 'roles.manage',
                 'permissions.manage',
                 'network.manage',
@@ -933,6 +943,12 @@ class RolePermissionController extends Controller
             ],
         ]);
 
+        if (!$request->user()->isVitallisAdmin()) {
+            $sensitive=Permission::whereIn('slug',['medical_records.supervise','medical_records.write_outside_encounter'])->pluck('id');
+            $before=$role->permissions()->whereIn('permissions.id',$sensitive)->pluck('permissions.id')->map(fn($id)=>(int)$id)->sort()->values()->all();
+            $after=collect($validated['permissions']??[])->map(fn($id)=>(int)$id)->intersect($sensitive)->unique()->sort()->values()->all();
+            abort_unless($before===$after,403);
+        }
         $role->permissions()->sync(
             $validated['permissions'] ?? []
         );
@@ -953,6 +969,7 @@ class RolePermissionController extends Controller
         }
 
         $networkAdmin = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
             ->join('roles', 'roles.id', '=', 'role_user.role_id')
             ->where('role_user.user_id', $user->id)
             ->where('role_user.active', true)
@@ -963,6 +980,7 @@ class RolePermissionController extends Controller
             ->exists();
 
         $unitManager = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
             ->join('roles', 'roles.id', '=', 'role_user.role_id')
             ->where('role_user.user_id', $user->id)
             ->where('role_user.active', true)

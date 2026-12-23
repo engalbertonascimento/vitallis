@@ -20,6 +20,7 @@ class UnitSettingController extends Controller
         }
 
         $authorized = DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
             ->join('roles', 'roles.id', '=', 'role_user.role_id')
             ->where('role_user.user_id', $user->id)
             ->where('role_user.active', true)
@@ -50,6 +51,7 @@ class UnitSettingController extends Controller
                     $query->whereIn('network_id', function ($subquery) use ($user) {
                         $subquery->select('role_user.network_id')
                             ->from('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
                             ->join('roles', 'roles.id', '=', 'role_user.role_id')
                             ->where('role_user.user_id', $user->id)
                             ->where('role_user.active', true)
@@ -59,6 +61,7 @@ class UnitSettingController extends Controller
                     })->orWhereIn('id', function ($subquery) use ($user) {
                         $subquery->select('role_user.unit_id')
                             ->from('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
                             ->join('roles', 'roles.id', '=', 'role_user.role_id')
                             ->where('role_user.user_id', $user->id)
                             ->where('role_user.active', true)

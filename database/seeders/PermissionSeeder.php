@@ -31,6 +31,14 @@ class PermissionSeeder extends Seeder
                 'slug' => 'warehouse.inventory.manage',
             ],
             [
+                'name' => 'Concluir conferência do inventário',
+                'slug' => 'warehouse.inventory.submit',
+            ],
+            [
+                'name' => 'Aprovar inventário',
+                'slug' => 'warehouse.inventory.approve',
+            ],
+            [
                 'name' => 'Visualizar relatorios do almoxarifado',
                 'slug' => 'warehouse.reports.view',
             ],
@@ -380,5 +388,6 @@ class PermissionSeeder extends Seeder
                 $permission
             );
         }
+        $this->call(ClinicalAccessSeeder::class);
     }
 }

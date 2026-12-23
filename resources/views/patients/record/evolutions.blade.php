@@ -10,7 +10,9 @@
         ->orderByDesc('recorded_at')
         ->get();
 
-    $canCreate = $currentEncounter
+    $medicalAllowed = $ok('medical_records.evolutions.medical');
+    $nursingAllowed = $ok('medical_records.evolutions.nursing');
+    $canCreate = $currentEncounter && ($medicalAllowed || $nursingAllowed)
         && auth()->user()->hasPermission('medical_records.create')
         && (int) $currentEncounter->professional_user_id === (int) auth()->id();
 @endphp
@@ -60,8 +62,8 @@
                         </label>
                         <select name="evolution_type" required
                             class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm">
-                            <option value="medical">Médica</option>
-                            <option value="nursing">Enfermagem</option>
+                            @if($medicalAllowed)<option value="medical">Médica</option>@endif
+                            @if($nursingAllowed)<option value="nursing">Enfermagem</option>@endif
                         </select>
                     </div>
 

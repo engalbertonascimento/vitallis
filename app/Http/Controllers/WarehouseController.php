@@ -27,32 +27,11 @@ class WarehouseController extends Controller
             return Unit::query()->pluck('id')->map(fn ($id) => (int) $id)->all();
         }
 
-        $networkIds = DB::table('role_user')
-            ->join('roles', 'roles.id', '=', 'role_user.role_id')
-            ->where('role_user.user_id', $user->id)
-            ->where('role_user.active', true)
-            ->where('roles.active', true)
-            ->whereNull('roles.deleted_at')
-            ->where('roles.slug', 'network-admin')
-            ->pluck('role_user.network_id');
-
-        $unitIds = DB::table('role_user')
-            ->join('roles', 'roles.id', '=', 'role_user.role_id')
-            ->where('role_user.user_id', $user->id)
-            ->where('role_user.active', true)
-            ->where('roles.active', true)
-            ->whereNull('roles.deleted_at')
-            ->where('roles.slug', 'unit-manager')
-            ->pluck('role_user.unit_id');
-
-        return Unit::query()
-            ->where(function ($query) use ($networkIds, $unitIds) {
-                $query->whereIn('network_id', $networkIds)
-                    ->orWhereIn('id', $unitIds);
-            })
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $work = $request->attributes->get('work.current');
+        return $work && $work->unit_id && $user->hasPermission('warehouse.view')
+            && (in_array($work->slug, ['network-admin','unit-manager'], true)
+                || ($work->slug === 'demo-v1-estoque' && app()->environment('local','testing')))
+            ? [$work->unit_id] : [];
     }
 
     /**
@@ -89,7 +68,7 @@ class WarehouseController extends Controller
             ->orderBy('name')
             ->get();
 
-        $unitId = $request->integer('unit_id') ?: null;
+        $unitId = $request->integer('unit_id') ?: ($request->user()->isVitallisAdmin() ? null : $request->session()->get('active_unit_id'));
 
         $unit = $unitId
             ? $units->firstWhere('id', $unitId)

@@ -10,6 +10,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\RateLimiter;
+use App\Services\UserPasswordService;
 
 class LoginController extends Controller
 {
@@ -25,16 +27,36 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt(
-            $credentials,
-            $request->boolean('remember')
-        )) {
-            throw ValidationException::withMessages([
-                'email' => 'E-mail ou senha inválidos.',
-            ]);
+        $emailKey = hash('sha256', mb_strtolower(trim($credentials['email'])));
+        $shortKey = 'vitallis-login:'.$emailKey;
+        $dayKey = 'vitallis-login-day:'.$emailKey;
+        $ipKey = 'vitallis-login-ip:'.hash('sha256', (string) $request->ip());
+        if (RateLimiter::tooManyAttempts($shortKey, 5) ||
+            RateLimiter::tooManyAttempts($dayKey, 20) ||
+            RateLimiter::tooManyAttempts($ipKey, 60)) {
+            throw ValidationException::withMessages(['email' => 'Muitas tentativas. Aguarde antes de tentar novamente.']);
         }
-
+        RateLimiter::hit($shortKey, 900);
+        RateLimiter::hit($dayKey, 86400);
+        RateLimiter::hit($ipKey, 900);
+        if (! Auth::attempt($credentials + ['active' => true], false)) {
+            throw ValidationException::withMessages(['email' => 'E-mail ou senha inválidos.']);
+        }
         $request->session()->regenerate();
+        /** @var User $user */
+        $user = $request->user();
+        if ($user->must_change_password && (! $user->temporary_password_expires_at || $user->temporary_password_expires_at->isPast())) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            throw ValidationException::withMessages(['email' => 'Senha temporária expirada. Solicite uma nova.']);
+        }
+        RateLimiter::clear($shortKey);
+        RateLimiter::clear($dayKey);
+        $request->session()->put('vitallis_password_fingerprint', UserPasswordService::fingerprint($user));
+        if ($user->must_change_password) {
+            return redirect()->route('password.change');
+        }
 
         /** @var User $user */
         $user = $request->user();

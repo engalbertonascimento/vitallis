@@ -105,12 +105,15 @@
                 <div class="space-y-3 border-t border-slate-200 p-4">
 
                     <div class="flex justify-end">
-                        <a href="{{ route('medical-exams.print', $examRequest) }}"
+                        @if(auth()->user()->hasPermission('exams.print'))
+<a href="{{ route('medical-exams.print', $examRequest) }}"
                            target="_blank"
                            rel="noopener noreferrer"
                            class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">
                             Imprimir / Salvar PDF
                         </a>
+@endif
+
                     </div>
 
                     <p class="text-sm">
