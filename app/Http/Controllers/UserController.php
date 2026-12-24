@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    private const LIMITED_ROLES = ['doctor', 'nursing', 'reception', 'unit-manager'];
+    private const LIMITED_ROLES = ['doctor', 'nursing', 'reception', 'unit-manager', 'pharmacy-pharmacist', 'pharmacy-assistant', 'pharmacy-manager'];
     private const CONTRACT_TYPES = ['clt','pj','statutory','autonomous','temporary','internship','outsourced','other'];
 
     private function scope(Request $request): array

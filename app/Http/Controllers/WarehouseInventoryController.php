@@ -60,6 +60,7 @@ class WarehouseInventoryController extends Controller
         $this->authorizeUnit($request, $unit);
 
         $inventory = DB::transaction(function () use ($request, $unit) {
+            if (\Illuminate\Support\Facades\Schema::hasTable('pharmacy_warehouse_links')) \App\Services\PharmacyOperations::mutex();
             $inventory = WarehouseInventory::create([
                 'unit_id' => $unit->id,
                 'created_by_user_id' => $request->user()->id,
@@ -68,6 +69,7 @@ class WarehouseInventoryController extends Controller
             ]);
 
             $stocks = WarehouseStock::query()
+                ->when(\Illuminate\Support\Facades\Schema::hasTable('pharmacy_warehouse_links'),fn($q)=>$q->whereNotIn('warehouse_item_id',DB::table('pharmacy_warehouse_links')->select('warehouse_item_id')))
                 ->where('unit_id', $unit->id)
                 ->get();
 

@@ -32,6 +32,47 @@
     #vitallis-user-form [data-pending]{color:#991b1b;background:#fff1f2}
     #vitallis-user-form [data-pending]::after{content:attr(data-pending);display:inline-block;background:#b91c1c;color:white;border-radius:16px;padding:1px 6px;font-size:12px;margin-left:6px}
     #vitallis-user-form [data-pending][aria-selected=true]{box-shadow:inset 0 -3px #b91c1c}
+    /* vitallis-access-links-pagination-v1 */
+    #panel-links{--vl-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) 94px}
+    #panel-links [hidden]{display:none!important}
+    #panel-links .vt-link-filters{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:10px;margin:12px 0 14px}
+    #panel-links .vt-link-filters>div{min-width:0}
+    #panel-links .vt-link-filters label{font-size:12px;margin-bottom:4px}
+    #panel-links .vt-link-filters :is(input,select),#panel-links .vt-link-fields select{box-sizing:border-box;min-width:0;width:100%;height:37px;border:1px solid #cbd5e1;padding:7px 9px;font-size:13px;line-height:1.35}
+    #panel-links .vt-link-filters input::placeholder{color:#64748b;opacity:1}
+    #panel-links .vt-link-clear,#panel-links .vt-link-nav button{border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#344758;font-size:12px;padding:8px 12px;white-space:nowrap;cursor:pointer}
+    #panel-links .vt-link-clear:hover,#panel-links .vt-link-nav button:enabled:hover{background:#ecfdf5;color:#047857;border-color:#a7d5c2}
+    #panel-links .vt-link-table{border:1px solid #dce5e7;border-radius:10px;overflow:hidden}
+    #panel-links .vt-link-header{display:grid;grid-template-columns:var(--vl-columns);gap:10px;background:#f7fafb;color:#526676;border-bottom:1px solid #dce5e7;padding:9px 12px;font-size:12px;font-weight:600}
+    #panel-links .vt-link-header span:last-child{text-align:right}
+    #panel-links .vt-link-row{display:grid;grid-template-columns:var(--vl-columns);gap:10px;align-items:start;background:white;border:0;border-bottom:1px solid #e6ebee;border-radius:0;padding:9px 12px;min-width:0}
+    #panel-links .vt-link-fields{grid-column:1 / 4;grid-row:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:10px;min-width:0}
+    #panel-links .vt-link-fields>div{min-width:0}
+    #panel-links .vt-link-fields label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+    #panel-links .vt-link-fields select:disabled{background:#f4f6f7;color:#64748b}
+    #panel-links .vt-link-actions{grid-column:4;grid-row:1;margin:0;min-width:0;align-self:start;display:flex;justify-content:flex-end;align-items:center;height:37px}
+    #panel-links .vt-link-actions button{border:1px solid #e7c9c7;border-radius:7px;padding:7px 8px;color:#a72e2e;background:#fff;cursor:pointer;font-size:12px;white-space:nowrap}
+    #panel-links .vt-link-actions button:hover{background:#fff1f2}
+    #panel-links .vt-link-empty{margin:0;padding:22px 12px;text-align:center;color:#526676;font-size:13px}
+    #panel-links .vt-link-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f7fafb;color:#526676;padding:9px 12px;font-size:12px}
+    #panel-links .vt-link-nav{display:flex;align-items:center;gap:9px}
+    #panel-links .vt-link-nav button:disabled{opacity:.45;cursor:default}
+    #panel-links .vt-link-feedback{margin:9px 0 0;padding:8px 10px;border:1px solid #b6e3d4;border-radius:7px;background:#edf9f4;color:#075742;font-size:12px}
+    #panel-links .vt-link-feedback[data-tone="error"]{background:#fff1f2;border-color:#f5c2c2;color:#a72e2e}
+    #panel-links :is(input,select,button):focus-visible{outline:2px solid #059669;outline-offset:2px}
+    @media(max-width:960px){
+        #panel-links .vt-link-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+        #panel-links .vt-link-clear{justify-self:start}
+        #panel-links .vt-link-header{display:none}
+        #panel-links .vt-link-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+        #panel-links .vt-link-fields{grid-column:1;grid-template-columns:repeat(2,minmax(0,1fr))}
+        #panel-links .vt-link-fields>div:first-child{grid-column:1 / -1}
+        #panel-links .vt-link-fields label{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;font-size:12px;margin-bottom:3px}
+        #panel-links .vt-link-actions{grid-column:2;align-self:center}
+    }
+    @media(max-width:520px){
+        #panel-links .vt-link-filters,#panel-links .vt-link-fields{grid-template-columns:minmax(0,1fr)}
+    }
     </style>
     <noscript>Ative o JavaScript para preencher os vínculos e salvar o cadastro.</noscript>
     <form id="vitallis-user-form" method="POST" action="{{ $editing ? route('users.update', $user) : route('users.store') }}" class="rounded-xl border border-slate-200 bg-white shadow-sm" novalidate>
@@ -64,7 +105,37 @@
                 <p class="text-sm text-slate-600">A função define o acesso; rede e unidade delimitam a atuação.</p>
                 <button type="button" id="add-link" class="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-700">+ Adicionar vínculo</button>
             </div>
-            <div id="link-rows" class="space-y-3"></div>
+            <div class="vt-link-filters" data-vt-link-navigation>
+                <div>
+                    <label for="link-filter-role" class="{{ $labelClass }}">Pesquisar função</label>
+                    <input type="search" id="link-filter-role" class="{{ $inputClass }}" placeholder="Ex.: Médico ou recepcionista" autocomplete="off">
+                </div>
+                <div>
+                    <label for="link-filter-network" class="{{ $labelClass }}">Rede</label>
+                    <select id="link-filter-network" class="{{ $inputClass }}"><option value="">Todas as redes</option></select>
+                </div>
+                <div>
+                    <label for="link-filter-unit" class="{{ $labelClass }}">Unidade</label>
+                    <select id="link-filter-unit" class="{{ $inputClass }}"><option value="">Todas as unidades</option></select>
+                </div>
+                <button type="button" id="link-filter-clear" class="vt-link-clear">Limpar</button>
+            </div>
+            <div class="vt-link-table">
+                <div class="vt-link-header" aria-hidden="true">
+                    <span>Função *</span><span>Rede</span><span>Unidade</span><span>Ações</span>
+                </div>
+                <div id="link-rows"></div>
+                <p id="link-empty" class="vt-link-empty" hidden></p>
+                <div class="vt-link-footer" data-vt-link-navigation>
+                    <span id="link-count" role="status" aria-live="polite"></span>
+                    <nav class="vt-link-nav" aria-label="Paginação dos vínculos de acesso">
+                        <button type="button" id="link-prev">Anterior</button>
+                        <span id="link-page" aria-live="polite">1 / 1</span>
+                        <button type="button" id="link-next">Próxima</button>
+                    </nav>
+                </div>
+            </div>
+            <p id="link-feedback" class="vt-link-feedback" role="status" aria-live="polite" hidden></p>
         </section>
         <section id="panel-professional" role="tabpanel" aria-labelledby="tab-professional" data-panel="professional" hidden class="p-5">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -108,6 +179,10 @@
             <a href="{{ route('users.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700">Cancelar</a>
             <button type="submit" class="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">{{ $editing ? 'Salvar alterações' : 'Cadastrar usuário' }}</button>
         </div>
+    </form>
+    @include('partials.vitallis-confirmacao')
+    <form id="link-remove-proxy" hidden data-vit-confirm="Remover vínculo?" data-primary="Remover" data-danger="1" data-message="O vínculo será removido deste formulário. A alteração de acesso será efetivada ao salvar o usuário.">
+        <button type="submit">Confirmar</button>
     </form>
     @if($editing && $globalAdmin && auth()->id() !== $user->id)
     <dialog id="reset-dialog" class="m-auto w-full max-w-xl rounded-xl border border-slate-300 bg-white p-5 shadow-xl backdrop:bg-slate-900/50">
@@ -192,6 +267,134 @@ document.addEventListener('DOMContentLoaded', () => {
         n.addEventListener('change',()=>sync(''));sync(unitId);
         return {n,u,sync};
     }
+    // Todas as linhas permanecem no formulário. A paginação altera apenas a visibilidade.
+    const linkRows=find('link-rows');
+    const linkRoleFilter=find('link-filter-role'),linkNetworkFilter=find('link-filter-network'),linkUnitFilter=find('link-filter-unit');
+    const linkPrev=find('link-prev'),linkNext=find('link-next'),linkCount=find('link-count'),linkPage=find('link-page'),linkEmpty=find('link-empty');
+    const linkFeedback=find('link-feedback');
+    const linkPageSize=5, linkGlobal='__global__', linkNetworkWide='__network_wide__';
+    let linkPageIndex=0, linkReady=false;
+    const allLinks=()=>Array.from(linkRows.children);
+    const linkSelect=(row,suffix)=>row.querySelector('select[name$="['+suffix+']"]');
+    const selectedLabel=node=>node?.selectedOptions?.[0]?.textContent?.trim()||'';
+    const foldLink=text=>String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const roleOf=row=>roles.find(item=>String(item.id)===linkSelect(row,'role_id')?.value);
+    function readLink(row){
+        return {role:roleOf(row),roleText:selectedLabel(linkSelect(row,'role_id')),
+            network:linkSelect(row,'network_id')?.value||'',unit:linkSelect(row,'unit_id')?.value||''};
+    }
+    function sayLink(text='',tone='ok'){
+        linkFeedback.textContent=text;linkFeedback.dataset.tone=tone;linkFeedback.hidden=!text;
+    }
+    function resetLinkFilters(){
+        linkRoleFilter.value='';linkNetworkFilter.value='';
+        syncLinkUnits();linkUnitFilter.value='';linkPageIndex=0;
+    }
+    function syncLinkNetworks(){
+        const value=linkNetworkFilter.value;
+        // Inclui os vínculos legados indisponíveis para que possam ser encontrados e corrigidos.
+        const choices=new Map(networks.map(n=>[String(n.id),n.name]));
+        for(const row of allLinks()){
+            const item=readLink(row);
+            if(item.network&&!choices.has(item.network))choices.set(item.network,selectedLabel(linkSelect(row,'network_id')));
+        }
+        if(roles.some(r=>r.slug==='vitallis-admin')||allLinks().some(r=>roleOf(r)?.slug==='vitallis-admin'))
+            choices.set(linkGlobal,'Acesso global');
+        selectOptions(linkNetworkFilter,[...choices].map(([id,name])=>({id,name})),choices.has(value)?value:'','Todas as redes');
+    }
+    function syncLinkUnits(){
+        const network=linkNetworkFilter.value, value=linkUnitFilter.value;
+        const choices=new Map(units.filter(u=>!network||String(u.network_id)===network).map(u=>[String(u.id),u.name]));
+        for(const row of allLinks()){
+            const item=readLink(row);
+            if(item.unit&&(!network||item.network===network)&&!choices.has(item.unit))
+                choices.set(item.unit,selectedLabel(linkSelect(row,'unit_id')));
+        }
+        if(network!==linkGlobal)choices.set(linkNetworkWide,'Toda a rede');
+        selectOptions(linkUnitFilter,[...choices].map(([id,name])=>({id,name})),choices.has(value)?value:'','Todas as unidades');
+        linkUnitFilter.disabled=network===linkGlobal;
+        if(linkUnitFilter.disabled)linkUnitFilter.value='';
+    }
+    function matchesLink(row){
+        const item=readLink(row), search=foldLink(linkRoleFilter.value),network=linkNetworkFilter.value,unit=linkUnitFilter.value;
+        if(search&&!foldLink(item.roleText).includes(search))return false;
+        const global=item.role?.slug==='vitallis-admin';
+        if(network===linkGlobal&&!global)return false;
+        if(network&&network!==linkGlobal&&item.network!==network)return false;
+        if(unit===linkNetworkWide&&(global||!item.network||item.unit))return false;
+        if(unit&&unit!==linkNetworkWide&&item.unit!==unit)return false;
+        return true;
+    }
+    function renderLinks(){
+        const rows=allLinks(),found=rows.filter(matchesLink);
+        const pages=Math.max(1,Math.ceil(found.length/linkPageSize));
+        linkPageIndex=Math.max(0,Math.min(linkPageIndex,pages-1));
+        const start=linkPageIndex*linkPageSize;
+        const visible=new Set(found.slice(start,start+linkPageSize));
+        rows.forEach(row=>{row.hidden=!visible.has(row)});
+        linkEmpty.hidden=found.length!==0;
+        linkEmpty.textContent=rows.length?'Nenhum vínculo corresponde aos filtros.':'Nenhum vínculo cadastrado. Adicione um vínculo de acesso.';
+        linkCount.textContent=found.length?String(start+1)+'–'+Math.min(start+linkPageSize,found.length)+' de '+found.length+' vínculos'+(found.length!==rows.length?' · Total: '+rows.length:''):'0 de '+rows.length+' vínculos';
+        linkPage.textContent=String(linkPageIndex+1)+' / '+pages;
+        linkPrev.disabled=linkPageIndex===0;
+        linkNext.disabled=linkPageIndex>=pages-1;
+    }
+    function revealLinkRow(row,notify=false){
+        if(!row||!linkRows.contains(row))return;
+        if(!matchesLink(row)){
+            resetLinkFilters();
+            if(notify)sayLink('Filtros limpos para manter o vínculo alterado visível.');
+        }
+        const index=allLinks().filter(matchesLink).indexOf(row);
+        if(index>=0)linkPageIndex=Math.floor(index/linkPageSize);
+        renderLinks();
+    }
+    const linkProxy=find('link-remove-proxy'),linkDialog=find('vit-confirm');
+    let pendingLinkRemoval=null;
+    function askLinkRemoval(row){
+        if(pendingLinkRemoval||linkDialog?.open)return;
+        if(!linkProxy||!linkDialog||typeof linkProxy.requestSubmit!=='function'){
+            sayLink('Não foi possível abrir a confirmação. Atualize a página.','error');return;
+        }
+        const item=readLink(row);
+        pendingLinkRemoval=row;
+        linkProxy.dataset.person=item.roleText||'Vínculo de acesso';
+        linkProxy.dataset.detail=item.role?.slug==='vitallis-admin'?'Acesso global':[selectedLabel(linkSelect(row,'network_id')),selectedLabel(linkSelect(row,'unit_id'))].filter(Boolean).join(' · ');
+        try{linkProxy.requestSubmit()}catch(e){pendingLinkRemoval=null;sayLink('Não foi possível abrir a confirmação.','error');return}
+        if(!linkDialog.open){pendingLinkRemoval=null;sayLink('Não foi possível abrir a confirmação.','error')}
+    }
+    linkProxy?.addEventListener('submit',event=>{
+        // O componente compartilhado cancela a primeira submissão e autoriza a segunda.
+        const approved=!event.defaultPrevented&&linkDialog?.open&&pendingLinkRemoval;
+        event.preventDefault();
+        if(!approved)return;
+        const row=pendingLinkRemoval;pendingLinkRemoval=null;
+        if(!linkRows.contains(row))return;
+        row.remove();updateRequirement();syncLinkNetworks();syncLinkUnits();renderLinks();
+        sayLink('Vínculo removido do formulário. Salve as alterações para efetivar.');
+        // Recalcula as pendências existentes sem remover os outros vínculos.
+        linkRows.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    linkDialog?.addEventListener('close',()=>{pendingLinkRemoval=null});
+    function compactLink(outer,grid){
+        outer.dataset.vtLinkRow='true';outer.classList.add('vt-link-row');
+        grid.classList.add('vt-link-fields');
+        const actions=outer.firstElementChild;actions.classList.add('vt-link-actions');
+        actions.querySelector('h3')?.remove();
+        const remove=actions.querySelector('button');
+        remove.onclick=()=>askLinkRemoval(outer);
+        outer.addEventListener('change',()=>{
+            if(!linkReady)return;
+            syncLinkNetworks();syncLinkUnits();revealLinkRow(outer,true);
+        });
+    }
+    linkRoleFilter.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault()});
+    linkRoleFilter.addEventListener('input',()=>{linkPageIndex=0;sayLink();renderLinks()});
+    linkNetworkFilter.addEventListener('change',()=>{syncLinkUnits();linkPageIndex=0;sayLink();renderLinks()});
+    linkUnitFilter.addEventListener('change',()=>{linkPageIndex=0;sayLink();renderLinks()});
+    find('link-filter-clear').onclick=()=>{resetLinkFilters();sayLink();renderLinks();linkRoleFilter.focus()};
+    linkPrev.onclick=()=>{linkPageIndex--;renderLinks()};
+    linkNext.onclick=()=>{linkPageIndex++;renderLinks()};
     let linkCounter=0, regCounter=0, contractCounter=0;
     const selectedSlugs=()=>Array.from(find('link-rows').querySelectorAll('select[data-role]')).map(n=>roles.find(r=>String(r.id)===n.value)?.slug);
     function updateRequirement(){
@@ -201,7 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
         find('professional-required').textContent=required.length?'Registros obrigatórios para as funções selecionadas: '+required.join(', ')+'.':'Cadastre os registros quando aplicáveis.';
     }
     function addLink(data={}){
-        const p='links['+(linkCounter++)+']';const {grid}=row(find('link-rows'),'Vínculo de acesso',updateRequirement);
+        const p='links['+(linkCounter++)+']';const {outer,grid}=row(find('link-rows'),'Vínculo de acesso',updateRequirement);
         const r=field(grid,'Função *',p+'[role_id]',data.role_id,'text',roles);r.dataset.role='true';
         const c=context(grid,p,data.network_id,data.unit_id);
         function sync(){
@@ -213,6 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateRequirement();
         }
         r.addEventListener('change',()=>{sync();const slug=roles.find(x=>String(x.id)===r.value)?.slug;const council=slug==='doctor'?'CRM':slug==='nursing'?'COREN':null;if(council&&!Array.from(find('registration-rows').querySelectorAll('input[name$="[council]"]')).some(x=>x.value.trim().toUpperCase()===council))addReg({council});});sync();
+        compactLink(outer,grid);return outer;
     }
     function addSpec(parent,prefix,data={}){
         const {grid}=row(parent,'Especialidade');
@@ -255,7 +459,12 @@ document.addEventListener('DOMContentLoaded', () => {
         type.addEventListener('change',sync);sync();
     }
     initialLinks.forEach(addLink);initialRegs.forEach(addReg);initialContracts.forEach(addContract);
-    find('add-link').onclick=()=>addLink();
+    linkReady=true;syncLinkNetworks();syncLinkUnits();renderLinks();
+    find('add-link').onclick=()=>{
+        const row=addLink();syncLinkNetworks();syncLinkUnits();resetLinkFilters();
+        revealLinkRow(row);sayLink('Novo vínculo. Preencha a função, a rede e a unidade quando aplicável.');
+        linkSelect(row,'role_id')?.focus();
+    };
     find('add-registration').onclick=()=>{const slugs=selectedSlugs();const existing=Array.from(find('registration-rows').querySelectorAll('input[name$="[council]"]')).map(x=>x.value.toUpperCase());addReg({council:slugs.includes('doctor')&&!existing.includes('CRM')?'CRM':slugs.includes('nursing')&&!existing.includes('COREN')?'COREN':''});};
     find('add-contract').onclick=()=>addContract();
     function tab(key){
@@ -298,6 +507,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!bad.length)return;
         const first=bad[0], key=first.closest('[data-panel]')?.dataset.panel||'security';
         tab(key);
+        if(key==='links')revealLinkRow(first.closest('[data-vt-link-row]'));
         if(root===reset&&!dialog.open)dialog.showModal();
         const box=root===reset?dialog:document.body;
         box.querySelector(':scope > .vit-notice')?.remove();
@@ -387,7 +597,7 @@ document.addEventListener('DOMContentLoaded', () => {
         root.noValidate=true;
         let tried=false;
         const refresh=e=>{
-            if(!tried)return;
+            if(!tried||e.target.closest('[data-vt-link-navigation]'))return;
             for(const n of remote.keys())if(!n.isConnected||n===e.target||n.tagName==='BUTTON'||(n.closest('[data-panel]')===e.target.closest('[data-panel]')&&e.target.tagName==='SELECT'))remote.delete(n);
             validate(root);
         };

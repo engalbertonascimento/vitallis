@@ -13,6 +13,8 @@
     $canCreate = $currentEncounter
         && auth()->user()->hasPermission('prescriptions.create')
         && (int) $currentEncounter->professional_user_id === (int) auth()->id();
+    $pharmacyOptions=$canCreate && \Illuminate\Support\Facades\Schema::hasTable('pharmacy_warehouse_links')
+        ? \App\Services\PharmacyOperations::prescriptionOptions((int)$currentEncounter->network_id,(int)$currentEncounter->unit_id) : collect();
 @endphp
 
 <div id="prescriptions-root" class="w-full min-w-0 space-y-5 overflow-x-hidden p-3 sm:p-5">
@@ -57,6 +59,21 @@
 
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 
+                            @if($pharmacyOptions->isNotEmpty())
+                            <div class="xl:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-600">Medicamento do catálogo (dispensação)</label>
+                                <select name="items[0][pharmacy_medication_id]" data-pharmacy-rx class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm">
+                                    <option value="">Prescrição externa / texto livre</option>
+                                    @foreach($pharmacyOptions as $m)
+                                        <option value="{{ $m->id }}" data-name="{{ $m->name }}" data-unit="{{ $m->measure_code?:$m->measure_name }}">{{ $m->name }} · {{ $m->presentation }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600">Quantidade total autorizada <span data-rx-unit></span></label>
+                                <input name="items[0][authorized_quantity]" data-rx-qty type="number" min="0.001" step="0.001" disabled placeholder="Informe o total a dispensar" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm">
+                            </div>
+                            @endif
                             <div class="xl:col-span-2">
                                 <label class="block text-xs font-semibold text-slate-600">
                                     Medicamento
@@ -281,6 +298,9 @@
                             <p class="mt-2 text-slate-600">
                                 Dose: {{ $item->dose }}
                                 • Via: {{ $item->route }}
+                                @if($item->pharmacy_medication_id && $item->authorized_quantity)
+                                • Total autorizado: {{ $item->authorized_quantity }} {{ $item->authorized_unit }}
+                                @endif
                                 • Frequência: {{ $item->frequency }}
                                 • Duração: {{ $item->duration ?: 'Não informada' }}
                             </p>
@@ -326,6 +346,12 @@ document.addEventListener('DOMContentLoaded', function () {
         editor.classList.toggle('hidden');
     });
 
+    container.addEventListener('change',e=>{
+        if(!e.target.matches('[data-pharmacy-rx]'))return;
+        const row=e.target.closest('.prescription-item'),opt=e.target.selectedOptions[0],qty=row.querySelector('[data-rx-qty]'),name=row.querySelector('input[name$="[medication_name]"]');
+        if(e.target.value){name.value=opt.dataset.name;name.readOnly=true;qty.disabled=false;qty.required=true;row.querySelector('[data-rx-unit]').textContent='('+opt.dataset.unit+')';}
+        else{name.readOnly=false;name.value='';qty.value='';qty.disabled=true;qty.required=false;row.querySelector('[data-rx-unit]').textContent='';}
+    });
     let index = 1;
 
     add.addEventListener('click', () => {
@@ -342,6 +368,8 @@ document.addEventListener('DOMContentLoaded', function () {
             field.value = '';
         });
 
+        clone.querySelector('input[name$="[medication_name]"]').readOnly=false;
+        const q=clone.querySelector('[data-rx-qty]');if(q){q.disabled=true;q.required=false;clone.querySelector('[data-rx-unit]').textContent='';}
         container.appendChild(clone);
         index++;
     });

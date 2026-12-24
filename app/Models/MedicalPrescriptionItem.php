@@ -16,6 +16,9 @@ class MedicalPrescriptionItem extends Model
         'frequency',
         'duration',
         'instructions',
+        'pharmacy_medication_id',
+        'authorized_quantity',
+        'authorized_unit',
     ];
 
     public function prescription(): BelongsTo

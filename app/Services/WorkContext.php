@@ -29,6 +29,8 @@ WHERE a.active=1 AND a.user_id=? AND (
  AND (r.scope_type='global' OR (r.network_id=n.id AND
  (r.scope_type='network' OR (r.scope_type='unit' AND r.unit_id=u.id)))))
 )
+AND (r.slug NOT IN ('pharmacy-pharmacist','pharmacy-assistant','pharmacy-manager')
+ OR EXISTS (SELECT 1 FROM unit_settings ps WHERE ps.unit_id=u.id AND ps.has_pharmacy=1))
 ORDER BY CASE WHEN r.slug='vitallis-admin' THEN 0 ELSE 1 END, r.name,n.name,u.name,s.name,a.id
 SQL;
         $rows=[];

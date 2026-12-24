@@ -389,5 +389,7 @@ class PermissionSeeder extends Seeder
             );
         }
         $this->call(ClinicalAccessSeeder::class);
+        $this->call(PharmacyPermissionSeeder::class);
+        $this->call(PharmacyCatalogPermissionSeeder::class);
     }
 }

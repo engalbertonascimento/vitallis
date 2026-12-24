@@ -755,6 +755,7 @@ class RolePermissionController extends Controller
                 'prescriptions.',
                 'exams.',
                 'reports.',
+                'pharmacy.',
             ];
 
             $allowedIds = Permission::query()

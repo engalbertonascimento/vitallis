@@ -24,6 +24,7 @@ final class ResolveWorkContext
             elseif(count($matches)===1) $row=$matches[0];
         }
         if($row) WorkContext::activate($request,$row);
+        if(!$row && $request->routeIs('pharmacy.*')) abort(403,'Farmácia indisponível no contexto ativo.');
         if(!$row && !$request->routeIs('context.index','context.update')){
             abort_if($request->expectsJson() || !$request->isMethod('GET'),403,'Selecione um contexto válido.');
             return redirect()->route('context.index');
@@ -34,7 +35,14 @@ final class ResolveWorkContext
             if($unit!==null && $row->slug!=='network-admin')
                 abort_unless((int)(is_object($unit)?$unit->id:$unit)===$row->unit_id,403);
         }
-        $response=$next($request);
+        // A Farmácia não usa Dashboard, inclusive por URL direta ou entrada após login.
+        // O contexto é resolvido acima. O destino nunca volta para /dashboard ou /farmacia.
+        if ($row && \App\Services\PharmacyNavigation::isActive($user)
+            && ($request->routeIs('dashboard') || ($request->isMethod('GET') && $request->is('/')))) {
+            $response=\App\Services\PharmacyNavigation::redirect($user);
+        } else {
+            $response=$next($request);
+        }
         $response->headers->set('Cache-Control','private, no-store');
         return $response;
     }

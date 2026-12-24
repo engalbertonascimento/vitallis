@@ -991,3 +991,5 @@ Route::middleware(['auth','permission:patients.view','permission:medical_records
 require __DIR__.'/patient-documents.php';
 
 require __DIR__.'/patient-discharge.php';
+
+require __DIR__.'/pharmacy.php';

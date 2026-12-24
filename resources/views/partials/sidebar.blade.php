@@ -61,6 +61,11 @@ aside[data-vt-lateral]>nav::-webkit-scrollbar{width:6px}
 aside[data-vt-lateral]>nav::-webkit-scrollbar-thumb{background:#45a68e;border-radius:6px}
 aside[data-vt-lateral]>nav~div{margin-top:auto;padding-bottom:max(16px,env(safe-area-inset-bottom))}
 aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
+aside[data-vt-lateral] .vt-menu-chevron{display:inline-block;flex:none;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .18s ease;margin-right:3px}
+aside[data-vt-lateral] details[open]>summary .vt-menu-chevron{transform:rotate(45deg)}
+aside[data-vt-lateral] summary::-webkit-details-marker{display:none}
+/* VT Ajustes03: primeiro grupo visivel sem separador redundante. */
+aside[data-vt-lateral]>nav>div:first-child.border-t{margin-top:0!important;padding-top:0!important;border-top:0!important}
 </style>
 <aside data-vt-lateral class="hidden lg:flex lg:w-64 xl:w-72 bg-emerald-800 text-white flex-col">
 
@@ -84,7 +89,7 @@ aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
 
 
         {{-- DASHBOARD --}}
-        @if($user->hasPermission('dashboard.view'))
+        @if(!\App\Services\PharmacyNavigation::isActive($user) && $user->hasPermission('dashboard.view'))
             <a href="{{ route('dashboard') }}"
                class="flex items-center rounded-lg px-4 py-3 text-sm transition
                {{ request()->routeIs('dashboard')
@@ -116,6 +121,8 @@ aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
             @endforeach
 
         @endif
+
+        @include('pharmacy.sidebar')
 
         {{-- ADMINISTRAÇÃO --}}
         @if(
@@ -186,7 +193,7 @@ aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
                     <summary
                         class="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-emerald-50 transition hover:bg-emerald-700">
                         <span>Almoxarifado</span>
-                        <span class="text-xs transition group-open:rotate-90">▶</span>
+                        <span aria-hidden="true" class="vt-menu-chevron"></span>
                     </summary>
 
                     <div class="space-y-1 pl-4">
@@ -228,7 +235,7 @@ aside[data-vt-lateral]>nav~div>div:last-child{margin-bottom:0}
                     <summary
                         class="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-emerald-50 transition hover:bg-emerald-700">
                         <span>Patrimônio</span>
-                        <span class="text-xs transition group-open:rotate-90">▶</span>
+                        <span aria-hidden="true" class="vt-menu-chevron"></span>
                     </summary>
 
                     <div class="space-y-1 pl-4">
