@@ -23,7 +23,7 @@
         $allergyReview = $conditionsService::reviews($patient, $conditionsScope)->orderByDesc('id')->first();
     }
     $sections = [
-        'summary' => ['Resumo', $canSummary],
+        'summary' => ['Panorama', $canSummary],
         'nursing' => ['Acolhimento', $canNursing],
         'anamnesis' => ['Anamnese', $clinical && $ok('medical_records.anamnesis.view')],
         'evolutions' => ['Evoluções', $clinical && $ok('medical_records.evolutions.view')],
@@ -31,11 +31,35 @@
         'exams' => ['Exames', $clinical && $ok('exams.view')],
         'conditions' => ['Problemas e alergias', $canProblems || $canStructuredAllergies],
         'journey' => ['Jornada', $clinical && $ok('medical_records.encounters.view')],
+        'discharge' => ['Desfecho', $clinical && $ok('medical_records.discharge.view')],
         'registration' => ['Cadastro', $ok('patients.registration.view')],
     ];
     $displayName = $patient->social_name ?: $patient->name;
     $current = $clinical ? $activeAppointment : null;
     $unitName = $context ? \App\Models\Unit::whereKey($context->unit_id)->where('network_id',$context->network_id)->value('name') : null;
+    // vitallis-registration-counter-v1
+    $vtReadableDocs = [];
+    $vtDocCount = 0;
+    if ($sections['registration'][1]) {
+        $vtAccess = app(\App\Services\PatientDocumentAccess::class);
+        try {
+            $vtWork = $vtAccess->context($patient, $actor);
+            foreach (\App\Services\PatientDocumentAccess::TYPES as $vtKind) {
+                if ($vtAccess->allows($actor,$vtKind,'view')) $vtReadableDocs[] = $vtKind;
+            }
+            if ($vtReadableDocs) {
+                $vtDocCount = \Illuminate\Support\Facades\DB::table('patient_documents')
+                    ->where('patient_id',$patient->id)->where('network_id',$vtWork->network_id)
+                    ->where('unit_id',$vtWork->unit_id)->whereNull('inactivated_at')
+                    ->whereIn('classification',$vtReadableDocs)->count();
+                $sections['registration'][0] = 'Cadastro e anexos ('.$vtDocCount.')';
+            } elseif ($vtAccess->allows($actor,'administrative','create') || $vtAccess->allows($actor,'clinical','create')) {
+                $sections['registration'][0] = 'Cadastro e anexos';
+            }
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $vtException) {
+            if ($vtException->getStatusCode() !== 403) throw $vtException;
+        }
+    }
     $visible = array_filter($sections,fn($entry)=>$entry[1]);
     $activeTab = request('tab',array_key_first($visible));
     if ($activeTab === 'encounters') $activeTab = 'journey';
@@ -76,6 +100,8 @@
 #vr .vr-tabs a:focus-visible{outline:3px solid #34d399;outline-offset:2px}
 #vr .vr-content{padding:22px;overflow-wrap:anywhere}
 #vr .vr-alert{background:#fffbef;border:1px solid #f4d79a;border-radius:10px;padding:14px 18px;color:#794112;margin:18px 0}
+#vr .vr-alert[role="status"]{padding:6px 12px;margin:6px 0;display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font-size:12px}
+#vr .vr-alert[role="status"] p{margin:0}
 #vr .vr-alert p,#vr .vr-notes p{white-space:pre-wrap;margin-top:4px}
 #vr .vr-grid,#vr .vr-notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin-top:20px}
 #vr .vr-grid>div{background:#f7fafb;border:1px solid #e3ebef;padding:12px;border-radius:10px}
@@ -91,6 +117,16 @@
 #vr .vt-visit span{color:#475569;font-weight:400}
 #vr .vt-view{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#ecfdf5;border-radius:9px;color:#065f46;margin-top:12px;font-size:13px}
 #vr .vt-view a{text-decoration:underline}
+
+/* vitallis-prontuario-padrao */
+#vr .vr-id{padding:8px 13px;gap:10px}
+#vr .vr-avatar{width:38px;height:38px;font-size:17px}
+#vr .vr-name h1{font-size:18px;line-height:1.25}
+#vr .vr-name p{margin-top:3px;font-size:12px}
+#vr .vr-info{padding-left:12px;min-width:0}
+#vr .vr-tabs{margin:8px 0;gap:4px}
+#vr .vr-tabs a{padding:6px 10px;font-size:12px;line-height:1.3}
+@media(max-width:760px){#vr .vr-info{border:0;padding-left:0}#vr .vr-tabs a{flex:1 1 auto}}
 </style>
 <div id="vr" @if($activeTab==='summary') class="vr-compact-summary" @endif>
  <section class="vr-id">
@@ -104,7 +140,7 @@
    <span class="vr-warn">Inativo</span>
   @endif
  </section>
- @if($activeTab!=='summary' && $conditionsScope && $canStructuredAllergies && ($activeStructuredAllergies->isNotEmpty() || $alerts->isNotEmpty()))
+ @if($conditionsScope && $canStructuredAllergies && ($activeStructuredAllergies->isNotEmpty() || $alerts->isNotEmpty()))
     <div class="vr-alert" role="status">
         <b>{{ $activeStructuredAllergies->isNotEmpty() ? 'Atenção: alergias ativas registradas nesta unidade' : 'Atenção: há informação sobre alergias no acolhimento' }}</b>
         @if($activeStructuredAllergies->isNotEmpty())
@@ -121,6 +157,8 @@
     <a href="{{ route('patients.show',['patient'=>$patient->id,'tab'=>$key]) }}" @if($key===$activeTab) aria-current="page" @endif>{{ $entry[0] }}</a>
  @endforeach
  </nav>
+ @include('patients._feedback')
+ @include('patients._placeholders')
  <section class="vr-page">
  @if(!$context && $activeTab!=='registration')
     <div class="vr-content">Selecione a rede e a unidade para consultar os dados clínicos.</div>
@@ -176,7 +214,7 @@
  const active=document.querySelector('#vr .vr-tabs a[aria-current="page"]');
  if(!active)return;
  const tab=new URL(active.href).searchParams.get('tab'),title=active.textContent.trim();
- if(tab==='conditions'||tab==='summary'||tab==='journey')return; // A aba possui navegação e formulários próprios.
+ if(tab==='conditions'||tab==='summary'||tab==='journey'||tab==='anamnesis')return; // A aba possui navegação e formulários próprios.
  const make=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text)x.textContent=text;return x};
  const clean=s=>String(s||'').replace(/\s+/g,' ').trim();
  const fold=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

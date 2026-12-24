@@ -1,5 +1,6 @@
 @php
-    $currentForm = old('_conditions_form') === $formKey && !$errors->has('version');
+    $readOnly = $readOnly ?? false;
+    $currentForm = !$readOnly && old('_conditions_form') === $formKey && !$errors->has('version');
     $value = fn($key,$fallback=null) => $currentForm ? old($key,$item?->$key ?? $fallback) : ($item?->$key ?? $fallback);
 @endphp
 <input type="hidden" name="_conditions_form" value="{{ $formKey }}">
@@ -13,7 +14,7 @@
         </label>
         <label>Situação *
             <select name="status" required>
-                @foreach(['active'=>'Ativo','monitoring'=>'Em acompanhamento','resolved'=>'Resolvido'] as $k=>$name)
+                @foreach((['active'=>'Ativo','monitoring'=>'Em acompanhamento','resolved'=>'Resolvido'] + ($readOnly ? ['inactive'=>'Inativo'] : [])) as $k=>$name)
                     <option value="{{ $k }}" @selected($value('status','active')===$k)>{{ $name }}</option>
                 @endforeach
             </select>

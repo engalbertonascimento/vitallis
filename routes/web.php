@@ -987,3 +987,7 @@ Route::middleware(['auth','permission:patients.view','permission:medical_records
     Route::post('/pacientes/{patient}/avaliacao-alergias', [\App\Http\Controllers\PatientConditionsController::class,'review'])
         ->whereNumber('patient')->name('patients.conditions.review');
 });
+
+require __DIR__.'/patient-documents.php';
+
+require __DIR__.'/patient-discharge.php';

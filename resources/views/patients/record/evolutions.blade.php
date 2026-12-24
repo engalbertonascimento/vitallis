@@ -134,11 +134,7 @@
                         </div>
                     </div>
                 </form>
-                <dialog id="ev-confirm" class="ev-confirm">
-                    <h2>Concluir evolução clínica?</h2>
-                    <p>O registro será incorporado definitivamente ao prontuário. Não poderá ser editado; correções serão registradas por adendos. O atendimento continuará em andamento.</p>
-                    <div class="ev-final-actions"><button type="button" class="ev-btn" id="ev-cancel">Cancelar</button><button type="button" class="ev-btn ev-btn-primary" id="ev-confirm-complete">Confirmar conclusão</button></div>
-                </dialog>
+
             </section>
         @endif
         <section id="ev-no-selection" @if($canCreate || $evolutions->isNotEmpty()) hidden @endif>
@@ -173,7 +169,7 @@
  const get=id=>document.getElementById(id);
  const history=[...root.querySelectorAll('.ev-history')],records=[...root.querySelectorAll('.ev-reading')];
  const editor=get('ev-editor'),form=get('ev-form'),blank=get('ev-no-selection'),kind=get('ev-kind'),navStatus=get('ev-nav-status');
- const draftStatus=get('ev-save-status'),dialog=get('ev-confirm');
+ const draftStatus=get('ev-save-status');
  let selected=null,dirty=false,busy=false,blocked=false,completed=false,savedSnapshot='',pendingWrite=null,navigating=false,addendumBusy=false;
  let revision=form?Number(form.dataset.revision):0;
  function size(){
@@ -234,7 +230,8 @@
  function unsavedAdenda(){return [...root.querySelectorAll('.ev-addendum-form textarea')].some(t=>t.value.trim())}
  function reloadRecord(id,section=''){
    const url=new URL(location.href);url.searchParams.set('evolution',String(id));if(section)url.searchParams.set('evolution_section',section);else url.searchParams.delete('evolution_section');
-   location.replace(url.toString());
+   try{sessionStorage.setItem('vt-evolution-feedback',JSON.stringify({record:String(id),time:Date.now(),addendum:section==='addenda'}))}catch(e){}
+   window.VtChart.leaving=true;location.replace(url.toString());
  }
  async function performWrite(action){
    lock(true);const payload=values(),sent=JSON.stringify(payload),fields=[...form.querySelectorAll('input,textarea,select')];
@@ -279,10 +276,10 @@
     get('ev-complete').addEventListener('click',()=>{
        if(busy||blocked||navigating||completed)return;
        if(unsavedAdenda()){status('Há um adendo não concluído. Conclua-o antes de finalizar a evolução.',true);return}
-       if(typeof dialog.showModal==='function')dialog.showModal();else if(confirm('Concluir definitivamente a evolução?'))write('complete');
+       window.VtChart.ask('Concluir evolução?', 'A evolução ficará somente para leitura. Correções posteriores serão registradas por adendo. O atendimento continuará aberto.', 'Concluir evolução').then(ok=>{if(ok&&!busy&&!blocked&&!navigating&&!completed&&!unsavedAdenda())write('complete')});
     });
-    get('ev-cancel').addEventListener('click',()=>dialog.close());
-    get('ev-confirm-complete').addEventListener('click',()=>{dialog.close();write('complete')});
+
+
  }
  root.querySelectorAll('.ev-addendum-form').forEach(a=>{
     a.addEventListener('submit',async e=>{
@@ -290,7 +287,8 @@
       if(b.disabled||addendumBusy||!t.value.trim())return;
       if(dirty||busy||navigating){s.textContent='Salve o rascunho antes de concluir um adendo.';s.dataset.error='true';return}
       if([...root.querySelectorAll('.ev-addendum-form textarea')].some(x=>x!==t&&x.value.trim())){s.textContent='Há outro adendo não concluído. Preserve-o antes de continuar.';s.dataset.error='true';return}
-      if(!confirm('Concluir o adendo? O registro original será preservado.'))return;
+      if(!await window.VtChart.ask('Concluir adendo?', 'O adendo será incorporado ao prontuário. O registro original será preservado.', 'Concluir adendo'))return;
+      if(b.disabled||busy||dirty||navigating||addendumBusy||!t.value.trim())return;
       addendumBusy=true;b.disabled=true;t.readOnly=true;s.textContent='Registrando...';s.dataset.error='false';
       try{const r=await post(a.dataset.url,a.dataset.csrf,{token:a.dataset.token,body:t.value});if(!r.saved)throw new Error('Resposta inválida. Confira o histórico antes de repetir.');t.value='';addendumBusy=false;reloadRecord(a.closest('article').id.replace('ev-record-',''),'addenda')}
       catch(err){s.textContent=err.message;s.dataset.error='true';b.disabled=false;t.readOnly=false;addendumBusy=false}
@@ -299,7 +297,8 @@
  const params=new URL(location.href).searchParams,initial=history.find(b=>b.dataset.id===params.get('evolution'));
  if(initial){show(initial);if(params.get('evolution_section')==='addenda'){const record=get('ev-record-'+initial.dataset.id);recordTabs.get(record.id)(record.querySelector('[aria-controls$="-panel-addenda"]'))}}
  apply();
- window.addEventListener('beforeunload',e=>{if((dirty&&!completed)||busy||addendumBusy||unsavedAdenda()){e.preventDefault();e.returnValue=''}});
+ window.VtChart.dirty=()=>busy||addendumBusy||pendingWrite?'busy':(dirty&&!completed)||unsavedAdenda();
+ window.addEventListener('beforeunload',e=>{if(!window.VtChart.leaving&&window.VtChart.dirty()){e.preventDefault();e.returnValue=''}});
 })();
 </script>
 @endif

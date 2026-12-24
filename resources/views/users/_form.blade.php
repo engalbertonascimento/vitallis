@@ -152,8 +152,8 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const examples = {
         council: 'Ex.: CRM ou COREN', registration_number: 'Ex.: 12345',
-        professional_category: 'Ex.: Médico ou enfermeiro', rqe: 'Ex.: 12345',
-        employee_number: 'Ex.: 000123', job_title: 'Ex.: Médico clínico',
+        professional_category: 'Ex.: Médico(a) ou enfermeiro(a)', rqe: 'Ex.: 12345',
+        employee_number: 'Ex.: 000123', job_title: 'Ex.: Médico(a) clínico(a)',
         cbo: 'Ex.: 225125', cnpj: 'Ex.: 12345678000195', legal_name: 'Ex.: Clínica Exemplo Ltda.'
     };
     function field(parent,label,name,value='',type='text',options=null,empty='Selecione'){

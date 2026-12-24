@@ -8,7 +8,7 @@ use Illuminate\Validation\Rule;
 
 final class ClinicalEvolutionWorkflow
 {
-    public const TYPES = ['medical' => 'Médica', 'nursing' => 'Enfermagem'];
+    public const TYPES = ['medical' => 'Médico(a)', 'nursing' => 'Enfermeiro(a)'];
     public const OPTIONS = [
         'situation' => ['Sem queixas no momento', 'Queixa persistente', 'Melhora dos sintomas', 'Piora dos sintomas', 'Nova queixa'],
         'general' => ['Bom estado geral', 'Regular estado geral', 'Mau estado geral'],

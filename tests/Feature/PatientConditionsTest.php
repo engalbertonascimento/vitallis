@@ -174,7 +174,7 @@ class PatientConditionsTest extends TestCase
         $this->assertDatabaseCount('patient_clinical_entries',0);
         $this->assertDatabaseCount('patient_allergy_reviews',0);
     }
-    public function test_resumo_compacto_filtra_exames_e_respeita_permissoes(): void
+    public function test_panorama_e_exames_respeitam_isolamento_e_permissoes(): void
     {
         $this->role->permissions()->syncWithoutDetaching(Permission::whereIn('slug',[
             'medical_records.summary.view','exams.view',
@@ -195,11 +195,12 @@ class PatientConditionsTest extends TestCase
             $exam->items()->create(['exam_category'=>'QA','exam_name'=>$unit->id===$this->unit->id?'Exame local QA':'Exame externo QA']);
         }
         $url=route('patients.show',['patient'=>$this->patient,'tab'=>'summary']);
-        $this->get($url)->assertOk()->assertSee('Condicao ficticia QA')->assertSee('Agente ficticio QA')
-            ->assertSee('Exame local QA')->assertSee('Solicitado')->assertSee('ainda não integrados')
-            ->assertDontSee('Exame externo QA')->assertDontSee('Pressão (mmHg)');
+        $examsUrl=route('patients.show',['patient'=>$this->patient,'tab'=>'exams']);
+        $this->get($url)->assertOk()->assertSee('Panorama')->assertSee('Condicao ficticia QA')->assertSee('Agente ficticio QA')->assertDontSee('Exame local QA')->assertDontSee('Exame externo QA');
+        $this->get($examsUrl)->assertOk()->assertSee('Exame local QA')->assertDontSee('Exame externo QA');
         $this->role->permissions()->detach(Permission::whereSlug('exams.view')->firstOrFail()->id);
-        $this->get($url)->assertOk()->assertDontSee('Exame local QA')->assertDontSee('Exames solicitados');
+        $this->get($url)->assertOk()->assertDontSee('Exame local QA')->assertDontSee('Exame externo QA');
+        $this->get($examsUrl)->assertForbidden();
     }
 
 }

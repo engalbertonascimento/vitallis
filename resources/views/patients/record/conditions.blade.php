@@ -41,6 +41,11 @@
 #vr .pc-error{border:1px solid #f1b9bd;color:#9b2432;background:#fff3f3;padding:12px;border-radius:8px;margin-top:14px}
 #vr .pc-success{color:#126046;background:#e5f7ed;padding:12px;border-radius:8px;margin-top:14px}
 @media(max-width:650px){#vr .pc-root{padding:12px}#vr .pc-section{padding:12px}#vr .pc-fields{grid-template-columns:1fr}}
+
+#vr .pc-root{padding:12px;display:flex;flex-direction:column;height:var(--pc-height,560px);min-height:310px;overflow:hidden}
+#vr .pc-top{gap:6px;margin-bottom:6px;flex:none}#vr .pc-root h2{font-size:19px}#vr .pc-root h3{font-size:15px}
+#vr .pc-jump button{padding:7px 12px;border:1px solid #dce5e7;border-radius:8px;background:#f2f6f7;color:#415768;font-weight:600;font-size:13px}#vr .pc-jump button[aria-selected=true]{background:#047857;color:white}
+#vr .pc-section{margin:0;padding:10px;min-height:0;overflow:auto;flex:1;scrollbar-width:thin}#vr .pc-heading{margin-bottom:6px}#vr .pc-panel{padding:8px;margin:6px 0}#vr .pc-fields{gap:6px 12px}#vr .pc-fields :is(input,select,textarea){padding:6px 9px;margin-top:3px;box-sizing:border-box}#vr .pc-record{margin:0;padding:10px}#vr .pc-detail{margin-top:6px;padding-top:4px}#vr .pc-workspace{min-height:0;grid-template-columns:clamp(210px,20vw,295px) minmax(0,1fr);gap:8px;margin-top:8px}#vr .pc-records{min-width:0}#vr .pc-readonly{border:0;padding:0;margin:8px 0;min-width:0}#vr .pc-readonly :is(input,select,textarea){opacity:1;color:#536678;-webkit-text-fill-color:#536678}#vr .pc-root [hidden]{display:none!important}
 </style>
 <div class="pc-root" id="pc-root">
     <div class="pc-top">
@@ -49,8 +54,8 @@
             <p class="pc-muted">Registros clínicos da unidade ativa. Correções permanecem no histórico.</p>
         </div>
         @if($conditionsScope)
-            <nav class="pc-jump" aria-label="Seções">
-                @foreach($groups as $kind=>$group)<a href="#pc-{{ $kind }}">{{ $group[0] }}</a>@endforeach
+            <nav class="pc-jump" role="tablist" aria-label="Seções">
+                @foreach($groups as $kind=>$group)<button type="button" role="tab" aria-controls="pc-{{ $kind }}" aria-selected="false">{{ $group[0] }}</button>@endforeach
             </nav>
         @endif
     </div>
@@ -77,7 +82,7 @@
                 $canUpdate = $conditionsService::canWrite($patient,$actor,$conditionsScope,$kind,'update');
                 $canInactivate = $conditionsService::canWrite($patient,$actor,$conditionsScope,$kind,'inactivate');
             @endphp
-            <section class="pc-section" id="pc-{{ $kind }}">
+            <section class="pc-section" role="tabpanel" id="pc-{{ $kind }}">
                 <div class="pc-heading"><h3>{{ $group[0] }}</h3><span class="pc-muted">{{ $items->whereIn('status',['active','monitoring'])->count() }} ativo(s) ou em acompanhamento</span></div>
                 @if($kind==='allergy')
                     <div class="pc-panel">
@@ -133,8 +138,14 @@
                 @else
                     <p class="pc-muted">Registro disponível somente conforme a permissão e o contexto do profissional.</p>
                 @endif
+                <div class="pc-workspace va-shell">
+                    <aside class="va-rail"><div class="va-controls"><h3>Registros <span>{{ $items->count() }}</span></h3></div><div class="va-list">
+                    @foreach($items as $entry)
+                        <button type="button" data-record="pc-entry-{{ $entry->id }}" aria-pressed="false"><b>{{ $entry->label }}</b><small>{{ $labels['status'][$entry->status] ?? $entry->status }}</small></button>
+                    @endforeach
+                    </div></aside><div class="pc-records">
                 @forelse($items as $item)
-                    <article class="pc-record">
+                    <article class="pc-record" id="pc-entry-{{ $item->id }}">
                         <div class="pc-record-head">
                             <div>
                                 <b>{{ $item->label }}</b>
@@ -142,11 +153,9 @@
                             </div>
                             <span class="pc-pill pc-pill-{{ $item->status }} {{ $kind==='allergy' && $item->status==='active'?'pc-pill-alert':'' }}">{{ $labels['status'][$item->status] ?? $item->status }}</span>
                         </div>
-                        <dl>
-                            @foreach($kind==='problem'?['code','onset_date','notes']:['category','severity','verification','reaction','onset_date','notes'] as $field)
-                                <div><dt>{{ $fieldLabels[$field] }}</dt><dd>{{ $present($field,$item->$field) }}</dd></div>
-                            @endforeach
-                        </dl>
+                        <fieldset disabled class="pc-readonly">
+                            @include('patients.record._condition_fields',['formKey'=>'read-'.$item->id,'readOnly'=>true])
+                        </fieldset>
                         @if($canUpdate && $item->status!=='inactive')
                             <details class="pc-detail" @if(old('_conditions_form')==='edit-'.$item->id) open @endif>
                                 <summary>Atualizar registro</summary>
@@ -195,6 +204,7 @@
                 @empty
                     <p class="pc-empty">{{ $group[2] }}</p>
                 @endforelse
+                </div></div>
                 @if($kind==='allergy' && $canAllergies)
                     <details class="pc-panel">
                         <summary>Relatos anteriores do acolhimento ({{ $alerts->count() }})</summary>
@@ -208,3 +218,14 @@
         @endforeach
     @endif
 </div>
+
+<script>
+(()=>{const root=document.getElementById('pc-root');if(!root)return;
+const tabs=[...root.querySelectorAll('[role=tab]')];
+function activate(t){tabs.forEach(x=>{const on=x===t;x.setAttribute('aria-selected',String(on));document.getElementById(x.getAttribute('aria-controls')).hidden=!on;});}
+for(const t of tabs)t.addEventListener('click',()=>activate(t));
+for(const section of root.querySelectorAll('.pc-section')){const buttons=[...section.querySelectorAll('[data-record]')];function select(b){buttons.forEach(x=>{x.setAttribute('aria-pressed',String(x===b));document.getElementById(x.dataset.record).hidden=x!==b;});}buttons.forEach(b=>b.addEventListener('click',()=>select(b)));select(buttons.find(b=>document.getElementById(b.dataset.record).querySelector('details[open]'))||buttons[0]);}
+const opened=root.querySelector('details[open]');const target=opened?.closest('.pc-section')?.id;activate(tabs.find(t=>t.getAttribute('aria-controls')===target)||tabs[0]);
+function size(){root.style.setProperty('--pc-height',Math.max(310,Math.floor(innerHeight-Math.max(0,root.getBoundingClientRect().top)-18))+'px');}size();addEventListener('resize',size);requestAnimationFrame(size);
+})();
+</script>

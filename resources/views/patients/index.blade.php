@@ -423,6 +423,53 @@
                 </tbody>
 
             </table>
+{{-- vitallis-pacientes-acoes-v1 --}}
+<style>
+#vp-list [data-vt-no-actions]{display:none!important}
+#vp-list table:not(:has(tbody td:nth-child(6) :is(a[href],button,input[type=submit],input[type=button],[role=button]))) :is(th,td):nth-child(6){display:none!important}
+#vp-list table:has(th[data-vt-no-actions]){min-width:744px}
+</style>
+<script>
+(() => {
+  function update(table){
+    const head=table.tHead?.rows[0];
+    if(!head)return;
+    const index=Array.from(head.cells).findIndex(c=>c.textContent.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()==='acoes');
+    if(index<0)return;
+    const rows=Array.from(table.tBodies).flatMap(b=>Array.from(b.rows));
+    const cells=rows.filter(row=>row.cells.length===head.cells.length).map(row=>row.cells[index]);
+    const active=cells.some(cell=>Array.from(cell.querySelectorAll('a[href],button,input[type=submit],input[type=button],[role=button]')).some(el=>{
+      if(el.matches(':disabled,[aria-disabled="true"]'))return false;
+      for(let n=el;n&&n!==cell;n=n.parentElement){
+        if(n.hidden||n.classList.contains('hidden')||n.style.display==='none'||n.style.visibility==='hidden')return false;
+      }
+      return true;
+    }));
+    for(const c of [head.cells[index],...cells]){
+      if(!active)c.setAttribute('data-vt-no-actions','');
+      else c.removeAttribute('data-vt-no-actions');
+    }
+    for(const row of rows){
+      const c=row.cells[0];
+      if(row.cells.length===1&&c&&(c.colSpan===head.cells.length||c.hasAttribute('data-vt-span'))){
+        c.setAttribute('data-vt-span','');
+        c.colSpan=head.cells.length-(active?0:1);
+      }
+    }
+  }
+  function init(){
+    const root=document.querySelector('#vp-list');
+    if(!root||root.dataset.vtActionCheck)return;
+    root.dataset.vtActionCheck='1';
+    const run=()=>root.querySelectorAll('table').forEach(update);
+    run();
+    new MutationObserver(run).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','disabled','aria-disabled','style']});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+
+</script>
+
 
         </div>
 

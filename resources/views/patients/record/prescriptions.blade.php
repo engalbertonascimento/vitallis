@@ -359,7 +359,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (!doseValue || !doseUnit) {
                 event.preventDefault();
-                alert('Informe a quantidade e a unidade da dose.');
+                window.VtChart.notify('Informe a quantidade e a unidade da dose.','error',true);
                 return;
             }
 

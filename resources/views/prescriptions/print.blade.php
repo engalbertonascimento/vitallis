@@ -228,7 +228,7 @@
         <div class="signature-line"></div>
 
         <strong>
-            {{ $prescription->professional?->name ?? 'Médico responsável' }}
+            {{ $prescription->professional?->name ?? 'Médico(a) responsável' }}
         </strong>
 
         <div>
