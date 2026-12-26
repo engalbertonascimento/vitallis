@@ -52,6 +52,7 @@ final class PharmacyMedicationTest extends TestCase
             ['unit_id'=>3,'has_pharmacy'=>1,'has_medication_dispensing'=>1],
         ]);
         (new PharmacyPermissionSeeder)->run();
+        (new \Database\Seeders\FunctionalPermissionSeeder)->run();
         (require database_path('migrations/2026_12_24_190000_create_catalog_reference_tables.php'))->up();
         (new \Database\Seeders\PharmacyCatalogPermissionSeeder)->run();
         (require database_path('migrations/2026_12_24_200000_create_pharmacy_medication_tables.php'))->up();
@@ -319,5 +320,24 @@ final class PharmacyMedicationTest extends TestCase
         $this->assertStringContainsString('role="status"',$source);
         $this->assertStringContainsString('Princípio ativo',file_get_contents("$path/medications/row.blade.php"));
         $this->assertArrayHasKey('composicao',Med::TABS);
+    }
+    public function test_tab_permissions_restrict_reads_writes_and_joint_payload(): void
+    {
+        $p=$this->actor('pharmacy-pharmacist',10);$this->select($p,'pharmacy-pharmacist');
+        $id=Med::create($p,['name'=>'QA','code'=>'TAB-QA']);
+        $role=$this->role('pharmacy-pharmacist');
+        $edit=$this->permission('pharmacy.medications.tabs.seguranca.edit');
+        $view=$this->permission('pharmacy.medications.tabs.seguranca.view');
+        $this->assertTrue(Med::canEdit($p,Med::get($p,$id),'seguranca'));
+        DB::table('unit_permission_overrides')->insert(['unit_id'=>1,'role_id'=>$role,'permission_id'=>$edit,'allowed'=>0]);
+        $this->assertTrue(Med::canViewTab($p,'seguranca'));
+        $this->assertFalse(Med::canEdit($p,Med::get($p,$id),'seguranca'));
+        $this->fails(403,fn()=>Med::save($p,$id,1,'seguranca',[]));
+        $this->fails(403,fn()=>Med::saveTogether($p,$id,1,0,Med::contextKey(WorkContext::current($p)),'save',['seguranca'=>[]],['seguranca'=>'1']));
+        DB::table('unit_permission_overrides')->insert(['unit_id'=>1,'role_id'=>$role,'permission_id'=>$view,'allowed'=>0]);
+        $this->assertFalse(Med::canViewTab($p,'seguranca'));
+        $this->assertArrayNotHasKey('seguranca',Med::details($p,Med::get($p,$id)));
+        $this->assertFalse(Med::canValidate($p));
+        $this->assertSame(1,DB::table('pharmacy_medication_events')->count());
     }
 }

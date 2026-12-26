@@ -22,18 +22,7 @@
             ->where('kind','allergy')->where('status','active')->orderBy('label')->get();
         $allergyReview = $conditionsService::reviews($patient, $conditionsScope)->orderByDesc('id')->first();
     }
-    $sections = [
-        'summary' => ['Panorama', $canSummary],
-        'nursing' => ['Acolhimento', $canNursing],
-        'anamnesis' => ['Anamnese', $clinical && $ok('medical_records.anamnesis.view')],
-        'evolutions' => ['Evoluções', $clinical && $ok('medical_records.evolutions.view')],
-        'prescriptions' => ['Prescrições', $clinical && $ok('prescriptions.view')],
-        'exams' => ['Exames', $clinical && $ok('exams.view')],
-        'conditions' => ['Problemas e alergias', $canProblems || $canStructuredAllergies],
-        'journey' => ['Jornada', $clinical && $ok('medical_records.encounters.view')],
-        'discharge' => ['Desfecho', $clinical && $ok('medical_records.discharge.view')],
-        'registration' => ['Cadastro', $ok('patients.registration.view')],
-    ];
+    $sections = \App\Services\PatientRecordTabs::sections($ok, $canProblems || $canStructuredAllergies);
     $displayName = $patient->social_name ?: $patient->name;
     $current = $clinical ? $activeAppointment : null;
     $unitName = $context ? \App\Models\Unit::whereKey($context->unit_id)->where('network_id',$context->network_id)->value('name') : null;

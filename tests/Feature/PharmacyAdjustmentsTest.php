@@ -51,6 +51,7 @@ final class PharmacyAdjustmentsTest extends TestCase
             ['unit_id'=>3,'has_pharmacy'=>1,'has_medication_dispensing'=>1],
         ]);
         (new PharmacyPermissionSeeder)->run();
+        (new \Database\Seeders\FunctionalPermissionSeeder)->run();
         (require database_path('migrations/2026_12_24_190000_create_catalog_reference_tables.php'))->up();
         (new \Database\Seeders\PharmacyCatalogPermissionSeeder)->run();
         (require database_path('migrations/2026_12_24_200000_create_pharmacy_medication_tables.php'))->up();

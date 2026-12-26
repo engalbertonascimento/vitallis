@@ -10,7 +10,7 @@
     $state=$row??(object)['status'=>'draft'];
     $visible=[];$editMap=[];$tabErrors=[];
     foreach($med::TABS as $key=>$label){
-        if($key==='historico'&&!$row)continue;
+        if(($key==='historico'&&!$row)||!$med::canViewTab($user,$key))continue;
         $can=$med::canEdit($user,$state,$key);
         if($key==='estoque'&&!$can&&!$med::allowed($user,'stock.view'))continue;
         if(!$row&&!$can)continue;
@@ -20,11 +20,11 @@
     $canSave=in_array(true,$editMap,true);
     $canValidate=in_array($state->status,['draft','submitted'],true)&&$med::canValidate($user);
     $canSubmit=$state->status==='draft'&&$med::canCreate($user)&&!$canValidate;
-    $manage=$med::allowed($user,'medications.manage');
+    $manage=$med::allowed($user,'medications.manage')&&$med::canViewTab($user,'identificacao');
     $firstError=collect($tabErrors)->filter(fn($e)=>count($e)>0)->keys()->first();
     $startTab=$firstError??old('active_tab',$tab);
     if(!is_string($startTab)||!isset($visible[$startTab]))$startTab=array_key_first($visible);
-    $stockManager=$med::allowed($user,'stock.parameters.manage');
+    $stockManager=$med::allowed($user,'stock.parameters.manage')&&$med::canEdit($user,$state,'estoque');
     $stockRecord=$data['estoque']??[];
     $approved=$med::decode($stockRecord['approved']??null);
     $proposal=$med::decode($stockRecord['proposal']??null);

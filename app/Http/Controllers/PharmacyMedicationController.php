@@ -16,11 +16,13 @@ final class PharmacyMedicationController extends Controller {
     }
     public function show(Request $r,int $medication) {
         $ctx=Med::scope($r->user());$row=Med::get($r->user(),$medication);
-        $tab=$r->query('tab','identificacao');abort_unless(is_string($tab)&&isset(Med::TABS[$tab]),404);
-        if($tab==='estoque')abort_unless(Med::allowed($r->user(),'stock.view')||Med::canEdit($r->user(),$row,$tab),403);
+        $available=array_filter(Med::TABS,fn($label,$key)=>Med::canViewTab($r->user(),$key),ARRAY_FILTER_USE_BOTH);
+        abort_unless($available,403,'Nenhuma aba do medicamento está autorizada.');
+        $tab=$r->query('tab',array_key_first($available));abort_unless(is_string($tab)&&isset(Med::TABS[$tab]),404);
+        abort_unless(isset($available[$tab]),403);
         $editable=Med::canEdit($r->user(),$row,$tab);
         $data=Med::details($r->user(),$row);$options=Med::options($r->user(),$row->id);
-        $events=Med::history($r->user(),$row->id);
+        $events=isset($available['historico'])?Med::history($r->user(),$row->id):null;
         return view('pharmacy.medications.form',compact('ctx','row','tab','editable','data','options','events'));
     }
     public function store(Request $r) {
@@ -38,7 +40,7 @@ final class PharmacyMedicationController extends Controller {
         $v=$r->validate(['context_key'=>'required|string|max:120','version'=>'required|integer|min:0','stock_version'=>'required|integer|min:0','intent'=>'required|in:save,submit,validate','sections'=>'nullable|array','sections.*'=>'array','changed'=>'nullable|array','changed.*'=>'in:1','active_tab'=>'nullable|string|max:30']);
         $id=Med::saveTogether($r->user(),$id,(int)$v['version'],(int)$v['stock_version'],$v['context_key'],$v['intent'],$v['sections']??[],$v['changed']??[]);
         $message=match($v['intent']){'submit'=>'Enviado para validação.','validate'=>'Medicamento validado e ativado.',default=>'Alterações salvas.'};
-        return redirect()->route('pharmacy.medications.show',[$id,'tab'=>'identificacao'])->with('success',$message);
+        return redirect()->route('pharmacy.medications.show',$id)->with('success',$message);
     }
     public function transition(Request $r,int $medication) {
         $v=$r->validate(['version'=>'required|integer|min:1','target'=>'required|in:draft,submitted,active,inactive','reason'=>'nullable|string|max:1000']);

@@ -8,6 +8,7 @@ use Illuminate\Database\QueryException;
 
 final class PharmacyMedication {
     public const TABS=['identificacao'=>'Identificação','configuracoes'=>'Configurações','composicao'=>'Composição','prescricao'=>'Prescrição','seguranca'=>'Segurança','estoque'=>'Estoque','fabricantes'=>'Fabricantes','associados'=>'Produtos associados','fiscal'=>'Fiscal','historico'=>'Histórico'];
+    public const EDITABLE_TABS=['identificacao','configuracoes','composicao','prescricao','seguranca','estoque','fabricantes','associados','fiscal'];
     public const STATUS=['draft'=>'Rascunho','submitted'=>'Aguardando validação','active'=>'Ativo','inactive'=>'Inativo'];
     public const FLAGS=['standardized'=>'Padronizado','prescribable'=>'Habilitar para futura prescrição','requires_prescription'=>'Exige prescrição','lot_control'=>'Controle de lote','expiry_control'=>'Controle de validade','fractionable'=>'Permite fracionamento','patient_required'=>'Exige vínculo com paciente','high_alert'=>'Alta vigilância','antimicrobial'=>'Antimicrobiano','controlled'=>'Controle especial','manufacturer_required'=>'Exige fabricante identificado','sector_dispensing'=>'Permite dispensação por setor'];
     public const CONTROL=['A1','A2','A3','B1','B2','C1','C2','C3','C4','C5','Outra'];
@@ -22,8 +23,18 @@ final class PharmacyMedication {
     private static function q(object $c){return DB::table('pharmacy_medications')->where('network_id',$c->network_id);}
     private static function row(object $c,int $id): object {$r=self::q($c)->where('id',$id)->first();abort_unless($r,404);return $r;}
     public static function get(User $u,int $id): object {return self::row(self::scope($u),$id);}
-    public static function canCreate(User $u): bool {return self::allowed($u,'catalog.view')&&(self::allowed($u,'medications.draft')||self::allowed($u,'medications.manage'));}
+    // As permissões da aba são cumulativas com as regras técnicas e de contexto.
+    public static function canViewTab(User $u,string $tab): bool {
+        if(!isset(self::TABS[$tab])||!self::allowed($u,'view')||!self::allowed($u,'medications.view')
+            ||!PharmacyAccess::allows($u,FunctionalPermissionCatalog::medicationSlug($tab,'view')))return false;
+        return $tab!=='estoque'||self::allowed($u,'stock.view')||self::allowed($u,'stock.parameters.manage')||self::allowed($u,'stock.parameters.propose');
+    }
+    private static function tabWrite(User $u,string $tab): bool {
+        return in_array($tab,self::EDITABLE_TABS,true)&&self::canViewTab($u,$tab)&&PharmacyAccess::allows($u,FunctionalPermissionCatalog::medicationSlug($tab,'edit'));
+    }
+    public static function canCreate(User $u): bool {return self::tabWrite($u,'identificacao')&&self::allowed($u,'catalog.view')&&(self::allowed($u,'medications.draft')||self::allowed($u,'medications.manage'));}
     public static function canEdit(User $u,object $r,string $tab): bool {
+        if(!self::tabWrite($u,$tab))return false;
         if($tab==='estoque')return self::allowed($u,'stock.parameters.manage')||self::allowed($u,'stock.parameters.propose');
         $manage=self::allowed($u,'medications.manage');
         if(!in_array($r->status,['draft','submitted'],true)||($r->status==='submitted'&&!$manage))return false;
@@ -213,7 +224,7 @@ final class PharmacyMedication {
         foreach(self::associations($r->id) as $a)if(self::row($c,(int)$a['related_medication_id'])->status!=='active')self::invalid('sections.associados.items','Existe produto associado inativo.');
     }
     public static function transition(User $u,int $id,int $version,string $target,string $reason=''): void {
-        $c=self::scope($u);
+        $c=self::scope($u);abort_unless(self::canViewTab($u,'identificacao'),403);
         self::tx(function()use($u,$c,$id,$version,$target,$reason){
             $r=self::row($c,$id);$manage=self::allowed($u,'medications.manage');$data=[];
             abort_unless((int)$r->version===$version,409);
@@ -232,6 +243,8 @@ final class PharmacyMedication {
     }
     // Registro local ativo, sem afirmar consulta externa ao conselho.
     public static function canValidate(User $u): bool {
+        foreach(['identificacao','configuracoes','composicao','prescricao','seguranca','fabricantes','associados'] as $tab)
+            if(!self::canViewTab($u,$tab))return false;
         foreach(['view','medications.view','medications.manage','catalog.view','prescribing.configure','safety.configure','controlled.manage'] as $permission)
             if(!self::allowed($u,$permission))return false;
         return DB::table('professional_registrations')->where('user_id',$u->id)
@@ -295,7 +308,7 @@ final class PharmacyMedication {
     public static function stock(User $u,int $id,int $version,string $action,array $input): void{
         $c=self::scope($u);
         abort_unless(in_array($action,['propose','approve','accept'],true),422);
-        abort_unless(self::allowed($u,$action==='propose'?'stock.parameters.propose':'stock.parameters.manage'),403);
+        abort_unless(self::tabWrite($u,'estoque')&&self::allowed($u,$action==='propose'?'stock.parameters.propose':'stock.parameters.manage'),403);
         self::tx(function()use($u,$c,$id,$version,$action,$input){
             $r=self::row($c,$id);$old=self::unitParameters($c,$id);
             abort_unless((int)($old->version??0)===$version,409);
@@ -319,7 +332,7 @@ final class PharmacyMedication {
     }
     public static function details(User $u,object $r): array {
         $c=self::scope($u);$r=self::row($c,(int)$r->id);$data=[];
-        foreach(array_keys(self::TABS) as $tab)if($tab!=='historico'&&($tab!=='estoque'||self::allowed($u,'stock.view')||self::canEdit($u,$r,'estoque')))$data[$tab]=self::snapshot($c,$r,$tab);
+        foreach(array_keys(self::TABS) as $tab)if($tab!=='historico'&&self::canViewTab($u,$tab))$data[$tab]=self::snapshot($c,$r,$tab);
         return $data;
     }
     public static function options(User $u,?int $id=null): array {
@@ -340,8 +353,11 @@ final class PharmacyMedication {
     }
     public static function history(User $u,int $id){
         $c=self::scope($u);self::row($c,$id);
+        abort_unless(self::canViewTab($u,'historico'),403);
+        $sections=array_values(array_filter(array_keys(self::TABS),fn($tab)=>$tab!=='estoque'&&self::canViewTab($u,$tab)));
+        if(self::canViewTab($u,'identificacao'))$sections[]='situacao';
         return DB::table('pharmacy_medication_events as e')->leftJoin('users as u','u.id','=','e.actor_id')->leftJoin('roles as r','r.id','=','e.role_id')->leftJoin('units as un','un.id','=','e.unit_id')
-            ->where('e.network_id',$c->network_id)->where('e.medication_id',$id)->where(function($q)use($u,$c){$q->where('e.section','!=','estoque');if(self::allowed($u,'stock.view')||self::allowed($u,'stock.parameters.manage')||self::allowed($u,'stock.parameters.propose'))$q->orWhere('e.unit_id',$c->unit_id);})
+            ->where('e.network_id',$c->network_id)->where('e.medication_id',$id)->where(function($q)use($u,$c,$sections){$q->whereIn('e.section',$sections);if(self::canViewTab($u,'estoque'))$q->orWhere(fn($s)=>$s->where('e.section','estoque')->where('e.unit_id',$c->unit_id));})
             ->select('e.*','u.name as actor_name','r.name as role_name','un.name as unit_name')->orderByDesc('e.id')->paginate(8);
     }
 }

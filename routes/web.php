@@ -325,6 +325,8 @@ Route::middleware([
         [RolePermissionController::class, 'index']
     )->name('roles.index');
 
+    Route::get('/funcoes-permissoes/lista', [RolePermissionController::class, 'listing'])->name('roles.list');
+
     Route::get(
         '/funcoes-permissoes/{role}/editar',
         [RolePermissionController::class, 'edit']
