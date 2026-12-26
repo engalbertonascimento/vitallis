@@ -139,7 +139,10 @@
         </section>
         <section id="panel-professional" role="tabpanel" aria-labelledby="tab-professional" data-panel="professional" hidden class="p-5">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p id="professional-required" class="text-sm text-slate-600"></p>
+                <div class="min-w-0">
+                    <p id="professional-required" class="text-sm text-slate-600"></p>
+                    <p class="mt-1 text-xs text-slate-500">Informe os dados conforme o registro profissional. Se não houver data de validade informada, deixe o campo em branco.</p>
+                </div>
                 <button type="button" id="add-registration" class="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-700">+ Registro profissional</button>
             </div>
             <div id="registration-rows" class="space-y-3"></div>
@@ -209,6 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const networks = @js($networks);
     const units = @js($units);
     const specialties = @js($specialties);
+    const councilOptions = @js(\App\Services\ProfessionalCouncil::options());
     const initialLinks = @js(array_values(is_array($initialLinks) ? $initialLinks : []));
     const initialRegs = @js(array_values(is_array($initialRegistrations) ? $initialRegistrations : []));
     const initialContracts = @js(array_values(is_array($initialContracts) ? $initialContracts : []));
@@ -226,8 +230,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if(node.selectedIndex<0&&empty===null)node.selectedIndex=0;
     };
     const examples = {
-        council: 'Ex.: CRM ou COREN', registration_number: 'Ex.: 12345',
-        professional_category: 'Ex.: Médico(a) ou enfermeiro(a)', rqe: 'Ex.: 12345',
+        registration_number: 'Número conforme o documento',
+        professional_category: 'Categoria conforme o registro', rqe: 'Ex.: 12345',
         employee_number: 'Ex.: 000123', job_title: 'Ex.: Médico(a) clínico(a)',
         cbo: 'Ex.: 225125', cnpj: 'Ex.: 12345678000195', legal_name: 'Ex.: Clínica Exemplo Ltda.'
     };
@@ -401,7 +405,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const slugs=selectedSlugs();const required=[];
         if(slugs.includes('doctor'))required.push('CRM');
         if(slugs.includes('nursing'))required.push('COREN');
-        find('professional-required').textContent=required.length?'Registros obrigatórios para as funções selecionadas: '+required.join(', ')+'.':'Cadastre os registros quando aplicáveis.';
+        const requiredMessage=required.length?'Registros obrigatórios para as funções selecionadas: '+required.join(', ')+'.':'Cadastre os registros quando aplicáveis.';
+        find('professional-required').textContent=requiredMessage+(slugs.includes('pharmacy-pharmacist')?' A validação técnica de medicamentos exige CRF ativo e dentro da validade.':'');
     }
     function addLink(data={}){
         const p='links['+(linkCounter++)+']';const {outer,grid}=row(find('link-rows'),'Vínculo de acesso',updateRequirement);
@@ -415,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
             else if(role?.scope_type==='unit'||role?.scope_type==='network'){c.n.value=String(role.network_id);c.sync(role.scope_type==='unit'?role.unit_id:c.u.value);}
             updateRequirement();
         }
-        r.addEventListener('change',()=>{sync();const slug=roles.find(x=>String(x.id)===r.value)?.slug;const council=slug==='doctor'?'CRM':slug==='nursing'?'COREN':null;if(council&&!Array.from(find('registration-rows').querySelectorAll('input[name$="[council]"]')).some(x=>x.value.trim().toUpperCase()===council))addReg({council});});sync();
+        r.addEventListener('change',()=>{sync();const slug=roles.find(x=>String(x.id)===r.value)?.slug;const council=slug==='doctor'?'CRM':slug==='nursing'?'COREN':null;if(council&&!Array.from(find('registration-rows').querySelectorAll('select[name$="[council]"]')).some(x=>x.value.trim().toUpperCase()===council))addReg({council});});sync();
         compactLink(outer,grid);return outer;
     }
     function addSpec(parent,prefix,data={}){
@@ -431,10 +436,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function addReg(data={}){
         const p='registrations['+(regCounter++)+']';const {outer,grid}=row(find('registration-rows'),'Registro profissional');
         hidden(grid,p+'[id]',data.id);
-        field(grid,'Conselho *',p+'[council]',data.council);
-        field(grid,'Número *',p+'[registration_number]',data.registration_number);
+        const code=String(data.council??'').trim().toUpperCase();
+        const choices=[...councilOptions];
+        if(code&&!choices.some(o=>o.id===code)&&data.id)
+            choices.push({id:code,name:code+' — Registro anterior'});
+        const council=field(grid,'Conselho *',p+'[council]',choices.some(o=>o.id===code)?code:'','text',choices);
+        field(grid,'Número do registro *',p+'[registration_number]',data.registration_number);
         field(grid,'UF do registro *',p+'[registration_state]',data.registration_state,'text',uf);
-        field(grid,'Categoria',p+'[professional_category]',data.professional_category);
+        const category=field(grid,'Categoria profissional',p+'[professional_category]',data.professional_category);
+        const examplesByCouncil={CRM:'Ex.: Médico(a)',COREN:'Ex.: Enfermeiro(a) ou técnico(a)',CRF:'Ex.: Farmacêutico(a)',CRO:'Ex.: Cirurgião-dentista',CRP:'Ex.: Psicólogo(a)',CRN:'Ex.: Nutricionista',CREFITO:'Ex.: Fisioterapeuta ou terapeuta ocupacional',CREFONO:'Ex.: Fonoaudiólogo(a)',CRFA:'Ex.: Fonoaudiólogo(a)',CRBM:'Ex.: Biomédico(a)',CRTR:'Ex.: Técnico(a) em radiologia'};
+        function syncCouncil(){ category.placeholder=examplesByCouncil[council.value]||'Categoria conforme o registro'; }
+        council.addEventListener('change',syncCouncil);syncCouncil();
         field(grid,'Emissão',p+'[issued_at]',data.issued_at,'date');
         field(grid,'Validade',p+'[expires_at]',data.expires_at,'date');
         field(grid,'Situação',p+'[active]',asBool(data.active),'text',activeOptions,null);
@@ -465,7 +477,7 @@ document.addEventListener('DOMContentLoaded', () => {
         revealLinkRow(row);sayLink('Novo vínculo. Preencha a função, a rede e a unidade quando aplicável.');
         linkSelect(row,'role_id')?.focus();
     };
-    find('add-registration').onclick=()=>{const slugs=selectedSlugs();const existing=Array.from(find('registration-rows').querySelectorAll('input[name$="[council]"]')).map(x=>x.value.toUpperCase());addReg({council:slugs.includes('doctor')&&!existing.includes('CRM')?'CRM':slugs.includes('nursing')&&!existing.includes('COREN')?'COREN':''});};
+    find('add-registration').onclick=()=>{const slugs=selectedSlugs();const existing=Array.from(find('registration-rows').querySelectorAll('select[name$="[council]"]')).map(x=>x.value.toUpperCase());addReg({council:slugs.includes('doctor')&&!existing.includes('CRM')?'CRM':slugs.includes('nursing')&&!existing.includes('COREN')?'COREN':slugs.includes('pharmacy-pharmacist')&&!existing.includes('CRF')?'CRF':''});};
     find('add-contract').onclick=()=>addContract();
     function tab(key){
         document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==key);
@@ -555,9 +567,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     mark(matches.length?get(matches[0],'active'):find('add-registration'),'Inclua um registro ativo do '+code+' para a função escolhida.');
             }
             for(const r of regs){
-                required(r,'council','Informe o conselho profissional, como CRM ou COREN.');
+                required(r,'council','Selecione o conselho profissional.');
                 const code=val(r,'council').toUpperCase();
-                required(r,'registration_number','Informe o número do '+(['CRM','COREN'].includes(code)?code:'registro profissional')+'.');
+                required(r,'registration_number','Informe o número do '+(code||'registro profissional')+'.');
                 required(r,'registration_state','Selecione o estado onde o registro foi emitido.');
                 if(val(r,'expires_at')&&val(r,'expires_at')<val(r,'issued_at'))mark(get(r,'expires_at'),'A validade deve ser igual ou posterior à emissão.');
                 const specs=[...r.querySelectorAll('[name$="[specialty_id]"]')];

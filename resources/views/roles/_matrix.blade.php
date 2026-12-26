@@ -47,7 +47,7 @@
     @if($canSave&&!empty($roleTemplates))
         <dialog class="vrp-model-dialog" data-vrp-model-dialog aria-labelledby="vrp-model-title"
             data-templates="{{ json_encode($roleTemplates,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR) }}">
-            <div class="vrp-model-head"><h2 id="vrp-model-title">Usar outra função como modelo</h2><button type="button" class="vrp-btn" data-vrp-model-close aria-label="Fechar">Fechar</button></div>
+            <div class="vrp-model-head"><h2 id="vrp-model-title">Usar outra função como modelo</h2></div>
             <div class="vrp-model-body">
                 <p>Copie {{ $mode==='unit'?'o resultado das permissões da função nesta unidade':'as permissões padrão de uma função compatível com o escopo' }}.</p>
                 <label class="vrp-field"><span>Função de origem</span><select data-vrp-model-source></select></label>

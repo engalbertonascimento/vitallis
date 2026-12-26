@@ -35,11 +35,12 @@ final class ResolveWorkContext
             if($unit!==null && $row->slug!=='network-admin')
                 abort_unless((int)(is_object($unit)?$unit->id:$unit)===$row->unit_id,403);
         }
-        // A Farmácia não usa Dashboard, inclusive por URL direta ou entrada após login.
-        // O contexto é resolvido acima. O destino nunca volta para /dashboard ou /farmacia.
-        if ($row && \App\Services\PharmacyNavigation::isActive($user)
-            && ($request->routeIs('dashboard') || ($request->isMethod('GET') && $request->is('/')))) {
-            $response=\App\Services\PharmacyNavigation::redirect($user);
+        // Redirect apenas em navegação HTML para a entrada ou Dashboard indisponível.
+        // Todas as demais rotas e requisições de escrita conservam suas guardas.
+        if ($row && $request->isMethod('GET') && !$request->expectsJson()
+            && ($request->is('/') || ($request->routeIs('dashboard')
+                && (\App\Services\PharmacyNavigation::isActive($user) || !$user->hasPermission('dashboard.view'))))) {
+            $response=\App\Services\RoleHomePage::redirect($user);
         } else {
             $response=$next($request);
         }

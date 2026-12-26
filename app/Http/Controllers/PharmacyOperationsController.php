@@ -1,14 +1,20 @@
 <?php
 namespace App\Http\Controllers;
-use App\Services\{PharmacyOperations as Ops,PharmacyMedication};
+use App\Services\{PharmacyOperations as Ops,PharmacyMedication,PharmacyApprovalQueue};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 final class PharmacyOperationsController extends Controller{
     public function index(Request $r,string $section){
         $u=$r->user();$c=Ops::context($u,$section);
-        $q=$r->validate(['q'=>'nullable|string|max:120','status'=>'nullable|in:pending,approved,authorized,received,ordered,in_transit,completed,rejected,counted,quarantine']);
+        $q=$r->validate(['q'=>'nullable|string|max:120','status'=>'nullable|in:pending,approved,authorized,received,ordered,in_transit,completed,rejected,counted,quarantine','review_tab'=>'nullable|in:pending,returned,history']);
         $search=trim($q['q']??'');$status=$q['status']??'';
+        $reviewTab=$q['review_tab']??'pending';
+        $medQueue=null;
+        if($section==='aprovacoes'&&PharmacyApprovalQueue::available($u)
+            &&($reviewTab!=='history'||PharmacyApprovalQueue::maySeeHistory($u))){
+            $medQueue=PharmacyApprovalQueue::medications($u,$reviewTab,$search);
+        }
         $kindMap=['estoque'=>['issue'],'recebimentos'=>['receipt','transfer'],'reposicao'=>['replenish'],'compras'=>['purchase'],'transferencias'=>['transfer'],'dispensacao'=>['dispense','return'],'inventario'=>['inventory','adjust'],'kits'=>['kit','kit_issue']];
         $reviewPerm=['receipt'=>'entries.validate','replenish'=>'replenishment.manage','purchase'=>'purchases.request','transfer'=>'transfers.approve','dispense'=>'dispensing.execute','inventory'=>'inventory.approve','adjust'=>'adjustments.approve','kit'=>'kits.validate'];
         $kinds=$kindMap[$section]??array_keys(array_filter($reviewPerm,fn($perm)=>Ops::allow($u,$perm)));
@@ -16,8 +22,11 @@ final class PharmacyOperationsController extends Controller{
             ->where(fn($s)=>$s->where('o.unit_id',$c->unit_id)->orWhere(fn($x)=>$x->where('o.destination_unit_id',$c->unit_id)->where('o.kind','transfer')->whereIn('o.status',['in_transit','completed'])));
         if($section!=='relatorios')$query->whereIn('o.kind',$kinds);
         if(!Ops::allow($u,'dispensing.view'))$query->whereNotIn('o.kind',['dispense','return']);
-        if($section==='aprovacoes')$query->whereIn('o.status',['pending','in_transit','counted']);
-        if($status)$query->where('o.status',$status);
+        if($section==='aprovacoes'){
+            if($reviewTab==='pending')$query->where(fn($p)=>$p->where('o.status','pending')->orWhere(fn($t)=>$t->where('o.status','in_transit')->where('o.destination_unit_id',$c->unit_id)));
+            elseif($reviewTab==='history')$query->whereIn('o.status',['approved','authorized','received','ordered','completed','rejected','quarantine']);
+            else $query->whereRaw('1 = 0');
+        }elseif($status)$query->where('o.status',$status);
         if($search!=='')$query->where(fn($x)=>$x->where('o.payload','like','%'.$search.'%')->orWhere('o.id',ctype_digit($search)?(int)$search:0));
         $rows=$query->leftJoin('users as a','a.id','=','o.actor_id')->leftJoin('users as b','b.id','=','o.reviewer_id')->select('o.*','a.name as actor','b.name as reviewer')->orderByDesc('o.id')->paginate(8,['*'],'page')->withQueryString();
         $links=DB::table('pharmacy_warehouse_links as w')->join('pharmacy_medications as m','m.id','=','w.medication_id')
@@ -54,7 +63,7 @@ final class PharmacyOperationsController extends Controller{
         }
         $actions=array_filter(Ops::ACTIONS,fn($a)=>$a[0]===$section&&Ops::allow($u,$a[1]));
         $events=$section==='relatorios'||$section==='estoque'?DB::table('pharmacy_operation_events as e')->join('users as u','u.id','=','e.actor_id')->where('e.network_id',$c->network_id)->where('e.unit_id',$c->unit_id)->when(!Ops::allow($u,'dispensing.view'),fn($q)=>$q->whereNotIn('e.action',['dispense','dispense_direct','dispense_approve','return']))->orderByDesc('e.id')->select('e.*','u.name as actor')->paginate(8,['*'],'event_page')->withQueryString():null;
-        return view('pharmacy.operations.index',compact('u','c','section','rows','search','status','links','lots','stockRows','lotRows','meds','suppliers','destinations','rx','disp','legacy','refs','suggestions','actions','reviewPerm','events'));
+        return view('pharmacy.operations.index',compact('u','c','section','rows','search','status','links','lots','stockRows','lotRows','meds','suppliers','destinations','rx','disp','legacy','refs','suggestions','actions','reviewPerm','events','reviewTab','medQueue'));
     }
     public function store(Request $r,string $section,string $action){
         try { Ops::execute($r->user(),$section,$action,$r->all()); }

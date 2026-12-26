@@ -55,6 +55,7 @@ final class PharmacyOperationsTest extends TestCase
         (require database_path('migrations/2026_12_24_190000_create_catalog_reference_tables.php'))->up();
         (new \Database\Seeders\PharmacyCatalogPermissionSeeder)->run();
         (require database_path('migrations/2026_12_24_200000_create_pharmacy_medication_tables.php'))->up();
+        (require database_path('migrations/2026_12_26_180000_add_medication_revision_to_pharmacy_medications.php'))->up();
         DB::statement('CREATE TABLE patients (id INTEGER PRIMARY KEY, name TEXT)');
         DB::statement('CREATE TABLE medical_encounters (id INTEGER PRIMARY KEY)');
         foreach(['2026_12_21_163931_create_warehouse_items_table','2026_12_21_163932_create_warehouse_stocks_table','2026_12_21_163933_create_warehouse_movements_table','2026_12_18_184159_create_medical_prescriptions_table','2026_12_18_184200_create_medical_prescription_items_table','2026_12_24_220000_create_pharmacy_operations_tables'] as $migration)(require database_path('migrations/'.$migration.'.php'))->up();
@@ -212,5 +213,85 @@ final class PharmacyOperationsTest extends TestCase
         $this->assertFalse(Ops::allow($u,'stock.view'));
         DB::table('unit_settings')->where('unit_id',1)->update(['has_pharmacy'=>0]);
         $this->assertSame([],Ops::visible($u));
+    }
+
+    public function test_medication_approval_queue_network_scope_return_and_history():void {
+        $p=$this->actor('pharmacy-pharmacist',10);
+        $other=$this->actor('pharmacy-pharmacist',11,3,2);
+        $assistant=$this->actor('pharmacy-assistant',12);
+        (new \Database\Seeders\FunctionalPermissionSeeder)->run();
+        $this->select($p,'pharmacy-pharmacist');
+        $queue=\App\Services\PharmacyApprovalQueue::class;
+        $this->assertTrue($queue::available($p));
+        $id=Med::create($p,['name'=>'Produto QA fila','code'=>'QA-FILA']);
+        Med::transition($p,$id,(int)Med::get($p,$id)->version,'submitted');
+        $this->assertSame([$id],$queue::medications($p,'pending')->pluck('id')->all());
+        $this->assertSame(0,$queue::medications($p,'returned')->total());
+        $this->select($other,'pharmacy-pharmacist',3);
+        $this->assertSame(0,$queue::medications($other,'pending')->total());
+        $this->select($assistant,'pharmacy-assistant');
+        $this->assertTrue($queue::available($assistant));
+        $this->assertFalse(Med::canValidate($assistant));
+        $this->assertSame(1,$queue::medications($assistant,'pending')->total());
+        $this->select($p,'pharmacy-pharmacist');
+        Med::transition($p,$id,(int)Med::get($p,$id)->version,'draft','Corrigir QA');
+        $this->assertSame(0,$queue::medications($p,'pending')->total());
+        $this->assertSame([$id],$queue::medications($p,'returned')->pluck('id')->all());
+        $this->assertSame('Corrigir QA',Med::decode($queue::medications($p,'returned')->items()[0]->decision)['reason']);
+        $this->assertSame(1,$queue::medications($p,'history')->total());
+        Med::transition($p,$id,(int)Med::get($p,$id)->version,'submitted');
+        $this->assertSame(0,$queue::medications($p,'returned')->total());
+        $this->assertSame(1,$queue::medications($p,'pending','QA-FILA')->total());
+        $this->assertSame(1,$queue::medications($p,'history')->total());
+        $measure=$this->reference(1,'unidades-de-medida','Medida fila QA');
+        $category=$this->reference(1,'categorias','Categoria fila QA');
+        $class=$this->reference(1,'classes-terapeuticas','Classe fila QA');
+        $form=$this->reference(1,'formas-farmaceuticas','Forma fila QA');
+        $ingredient=$this->reference(1,'principios-ativos','Ingrediente fila QA');
+        Med::save($p,$id,(int)Med::get($p,$id)->version,'identificacao',[
+            'name'=>'Produto QA fila','code'=>'QA-FILA','presentation'=>'Apresentação QA','pack_quantity'=>1,
+            'category_id'=>$category,'class_id'=>$class,'form_id'=>$form,'measure_id'=>$measure]);
+        Med::save($p,$id,(int)Med::get($p,$id)->version,'composicao',['items'=>[['reference_id'=>$ingredient,'amount'=>1,'measure_id'=>$measure]]]);
+        Med::save($p,$id,(int)Med::get($p,$id)->version,'configuracoes',array_fill_keys(array_keys(Med::FLAGS),0));
+        Med::transition($p,$id,(int)Med::get($p,$id)->version,'active');
+        $this->assertSame(10,(int)Med::get($p,$id)->validated_by);
+        $this->assertSame(0,$queue::medications($p,'pending')->total());
+        $this->assertSame(2,$queue::medications($p,'history')->total());
+        foreach(Ops::PAGES['aprovacoes'][1] as $slug)
+            DB::table('user_permission_overrides')->insert(['user_id'=>10,'unit_id'=>1,'permission_id'=>$this->permission('pharmacy.'.$slug),'allowed'=>0]);
+        $this->assertArrayHasKey('aprovacoes',Ops::visible($p));
+        $this->assertSame(1,(int)Ops::context($p,'aprovacoes')->unit_id);
+        DB::table('professional_registrations')->where('user_id',10)->update(['active'=>false]);
+        $this->assertTrue($queue::available($p));
+        $this->assertFalse(Med::canValidate($p));
+        $this->assertArrayHasKey('aprovacoes',Ops::visible($p));
+        $this->assertSame(0,$queue::medications($p,'pending')->total());
+        DB::table('unit_settings')->where('unit_id',1)->update(['has_pharmacy'=>0]);
+        $this->fails(403,fn()=>$queue::medications($p,'pending'));
+    }
+
+    public function test_active_medication_keeps_published_prescription_data_and_rejects_linked_identity_change():void{
+        (new \Database\Seeders\FunctionalPermissionSeeder)->run();
+        $manager=$this->actor('pharmacy-manager',10);
+        $p=$this->actor('pharmacy-pharmacist',11);
+        $id=$this->medId();
+        $this->callOp($manager,'pharmacy-manager','link',['medication_id'=>$id]);
+        $this->select($p,'pharmacy-pharmacist');
+        $this->assertNotNull(Ops::prescriptionOptions(1,1)->firstWhere('id',$id));
+        $before=Med::get($p,$id);
+        $this->invalid(fn()=>Med::save($p,$id,(int)$before->version,'identificacao',['name'=>$before->name,'code'=>$before->code,'measure_id'=>$before->measure_id,'presentation'=>'Embalagem diferente QA']));
+        $this->assertSame((int)$before->version,(int)Med::get($p,$id)->version);
+        $flags=array_fill_keys(array_keys(Med::FLAGS),0);
+        $this->assertTrue(Med::save($p,$id,(int)$before->version,'configuracoes',$flags));
+        $draft=Med::get($p,$id);
+        $this->assertSame('active',$draft->status);
+        $this->assertTrue(Med::decode($draft->configuration)['prescribable']);
+        $this->assertFalse(Med::editorDetails($p,$draft)['configuracoes']['prescribable']);
+        Med::transition($p,$id,(int)$draft->version,'submitted');
+        $this->assertNotNull(Ops::prescriptionOptions(1,1)->firstWhere('id',$id));
+        $this->assertSame('submitted',Med::get($p,$id)->revision_status);
+        $this->invalid(fn()=>Med::transition($p,$id,(int)Med::get($p,$id)->version,'active'));
+        $this->assertSame('submitted',Med::get($p,$id)->revision_status);
+        $this->assertNotNull(Ops::prescriptionOptions(1,1)->firstWhere('id',$id));
     }
 }

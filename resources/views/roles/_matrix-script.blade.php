@@ -9,7 +9,7 @@
     const controls=[...matrix.querySelectorAll('[data-vrp-control]')],clear=matrix.querySelector('[data-vrp-clear]');
     const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     moduleSelect.value=[...moduleSelect.options].some(x=>x.value===matrix.dataset.initialModule)?matrix.dataset.initialModule:'';
-    const remembered=Object.create(null);let submitting=false;
+    const remembered=Object.create(null);let submitting=false,saving=false;
     const submitButton=form?.querySelector('[data-vrp-save]');
     const getValue=el=>el.type==='checkbox'?(el.checked?'1':'0'):el.value;
     function dirty(){
@@ -45,19 +45,26 @@
         }
         const n=dirty(),pending=root.querySelector('[data-vrp-pending]');
         if(pending){pending.textContent=n?n+' '+(n===1?'permissão alterada':'permissões alteradas'):(otherDirty()?'Alterações não salvas':'Nenhuma alteração pendente');pending.toggleAttribute('data-changed',!!n||otherDirty());}
-        if(submitButton)submitButton.disabled=!n;
+        if(submitButton)submitButton.disabled=saving||!n;
     }
     function rebuildSections(){
         const active=moduleSelect.value;
-        subSelect.replaceChildren(new Option('Todas as funcionalidades',''));
-        if(active)for(const item of sections.filter(o=>o.dataset.parent===active))subSelect.append(item.cloneNode(true));
-        subSelect.value=[...subSelect.options].some(o=>o.value===remembered[active])?remembered[active]:'';
+        const available=active?sections.filter(o=>o.dataset.parent===active):[];
+        // Uma única seção não precisa de uma opção redundante "Todas".
+        if(available.length===1){
+            subSelect.replaceChildren(available[0].cloneNode(true));
+            subSelect.value=available[0].value;
+        }else{
+            subSelect.replaceChildren(new Option('Todas as funcionalidades',''));
+            for(const item of available)subSelect.append(item.cloneNode(true));
+            subSelect.value=[...subSelect.options].some(o=>o.value===remembered[active])?remembered[active]:'';
+        }
     }
     function filter(reset=true){
         const q=norm(search.value.trim()),searching=!!q,active=moduleSelect.value,sub=subSelect.value;
         clear.hidden=!searching;
         moduleSelect.disabled=searching;
-        subSelect.disabled=searching||!active;
+        subSelect.disabled=searching||!active||subSelect.options.length<=1;
         let found=0;
         for(const row of rows){
             const show=searching?norm(row.dataset.search).includes(q):(!active||row.dataset.module===active)&&(!sub||row.dataset.sub===sub);
@@ -130,8 +137,71 @@
     root.addEventListener('change',update);root.addEventListener('input',update);
     if(form){
         // O diálogo padrão do Vitallis intercepta a primeira submissão. Só a confirmação efetiva libera a saída.
-        form.addEventListener('submit',e=>{if(!e.defaultPrevented)submitting=true;});
-        window.addEventListener('beforeunload',e=>{if(!submitting&&(dirty()||otherDirty())){e.preventDefault();e.returnValue='';}});
+        form.addEventListener('submit',async e=>{
+            if(e.defaultPrevented)return; // o diálogo de confirmação ainda não foi aprovado
+            if(!form.hasAttribute('data-vrp-async')){submitting=true;return;}
+            e.preventDefault();
+            if(saving||!dirty())return;
+            const feedback=form.querySelector('[data-vrp-save-feedback]');
+            const notify=(message,ok)=>{
+                feedback.hidden=false;feedback.textContent=message;
+                feedback.style.color=ok?'#047857':'#b91c1c';
+            };
+            const payload=new FormData(form);
+            const savedControls=controls.map(c=>[c,c.disabled]);
+            saving=true;for(const [c] of savedControls)c.disabled=true;
+            const modelOpen=matrix.querySelector('[data-vrp-model-open]');
+            if(modelOpen)modelOpen.disabled=true;
+            update();notify('Salvando permissões…',true);
+            try{
+                const response=await fetch(form.action,{method:'POST',body:payload,credentials:'same-origin',
+                    headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},redirect:'error'});
+                const data=await response.json();
+                if(!response.ok){
+                    const detailed=Object.values(data.errors||{}).flat()[0];
+                    throw new Error(response.status===409?'A configuração mudou. Reabra a tela antes de salvar.':
+                        response.status===403?'Você não tem mais permissão para salvar esta configuração.':
+                        response.status===419?'Sua sessão expirou. Entre novamente.':
+                        detailed||'Não foi possível salvar as permissões.');
+                }
+                if(!data.revision||!Array.isArray(data.ids)||!Array.isArray(data.defaults)||!data.overrides)
+                    throw new Error('Resposta inesperada. Confira o estado salvo antes de tentar novamente.');
+                const ids=rows.map(r=>Number(r.dataset.permissionId));
+                if(ids.some(id=>!data.ids.includes(id))||ids.length!==data.ids.length)
+                    throw new Error('O catálogo mudou. Reabra a tela para atualizá-lo.');
+                const defaults=new Set(data.defaults.map(String));
+                for(const row of rows){
+                    const id=row.dataset.permissionId;
+                    const c=row.querySelector('select[name^="permissions"],input[type="checkbox"][name="permissions[]"]');
+                    if(!c)continue;
+                    const allowed=defaults.has(id);row.dataset.default=allowed?'1':'0';
+                    if(c.type==='checkbox'){
+                        c.checked=allowed;c.dataset.initial=allowed?'1':'0';
+                        const label=row.querySelector('[data-vrp-check-label]');if(label)label.textContent=allowed?'Permitido':'Negado';
+                    }else{
+                        c.value=data.overrides[id]||'inherit';c.dataset.initial=c.value;c.dataset.state=c.value;
+                        const standard=row.querySelector('.vrp-default-line [data-state]');
+                        if(standard){standard.dataset.state=allowed?'allow':'deny';standard.textContent=allowed?'Permitido':'Negado';}
+                        const effect=row.querySelector('[data-vrp-effect]'),effective=c.value==='inherit'?allowed:c.value==='allow';
+                        if(effect){effect.dataset.state=effective?'allow':'deny';effect.textContent=effective?'Permitido':'Negado';}
+                    }
+                }
+                form.querySelector('[name="revision"]').value=data.revision;
+                notify(data.message||'Permissões salvas com sucesso.',true);
+            }catch(error){
+                notify(error instanceof TypeError?'Não foi possível confirmar a gravação. Confira a conexão e o estado salvo antes de tentar novamente.':error.message,false);
+            }finally{
+                saving=false;for(const [c,disabled] of savedControls)c.disabled=disabled;
+                if(modelOpen)modelOpen.disabled=false;
+                update();
+            }
+        });
+        window.addEventListener('vitallis:pending-navigation',e=>{
+            e.detail.dirty=e.detail.dirty||!!dirty()||otherDirty();
+            e.detail.saving=e.detail.saving||saving;
+        });
+        window.addEventListener('vitallis:navigation-approved',()=>{submitting=true;});
+        window.addEventListener('beforeunload',e=>{if(!submitting&&(saving||dirty()||otherDirty())){e.preventDefault();e.returnValue='';}});
         window.addEventListener('pageshow',()=>{submitting=false;});
     }
     rebuildSections();filter(false);update();

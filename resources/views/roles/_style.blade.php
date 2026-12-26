@@ -93,4 +93,20 @@ main>div:has(>.vrp-shell){padding-top:16px;padding-bottom:16px}
 .vrp-model-head h2{font-size:17px;font-weight:650}
 .vrp-model-body{display:grid;gap:13px}
 .vrp-model-foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;border-top:1px solid #dbe4e7}
+/* Seleção do alvo: formulário GET separado da gravação das permissões. */
+.vrp-config-context{padding:10px 12px;flex-shrink:0}
+.vrp-context-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px}
+.vrp-context-role{grid-column:1/-1}
+.vrp-config-context [data-context-submit]{margin-top:8px}
+.vrp-shell select:disabled:not([data-state]){background:#f1f5f9;color:#64748b;cursor:not-allowed}
+.vrp-mode-toolbar{gap:5px 10px}
+.vrp-shell:has(.vrp-config-context)[data-fit]{min-height:600px}
+@media(max-width:520px){
+ .vrp-config-context{padding:8px}
+ .vrp-context-grid{grid-template-columns:minmax(0,1fr);gap:7px}
+ .vrp-shell:has(.vrp-config-context)[data-fit]{min-height:780px}
+}
+/* A consulta de funções ocupa a área restante abaixo do contexto, sem seletor duplicado. */
+.vrp-shell[data-role-list][data-fit]{min-height:430px}
+@media(max-width:520px){.vrp-shell[data-role-list][data-fit]{min-height:520px}}
 </style>

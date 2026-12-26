@@ -110,19 +110,39 @@
     });
     activate(root.dataset.startTab);
     if(form){
-        function mark(target){
-            const panel=target.closest('[data-med-section]');const flag=panel?.querySelector('[data-med-changed]');
-            if(flag){flag.disabled=false;flag.value='1';panel.querySelector('[data-med-pending]')?.removeAttribute('hidden');}
-            update();
+        // Compara os controles atuais com os valores carregados, não apenas eventos de digitação.
+        function snapshot(panel){
+            const fields=[];
+            for(const el of panel.querySelectorAll('input[name],select[name],textarea[name]')){
+                if(el.disabled||el.matches('[data-med-changed],.vt-picker-search')||!el.name.startsWith('sections['))continue;
+                if((el.type==='checkbox'||el.type==='radio')&&!el.checked)continue;
+                const values=el.multiple?[...el.selectedOptions].map(o=>o.value).sort():[el.value];
+                fields.push([el.name,values]);
+            }
+            return JSON.stringify(fields);
         }
-        function dirty(){return [...form.querySelectorAll('[data-med-changed]')].some(x=>!x.disabled);}
-        function update(){root.querySelectorAll('[data-med-transition] button').forEach(b=>{b.disabled=dirty();b.title=dirty()?'Salve as alterações pendentes primeiro.':'';});}
-        form.addEventListener('input',e=>{if(!e.target.matches('.vt-picker-search'))mark(e.target);});
-        form.addEventListener('change',e=>{if(!e.target.matches('.vt-picker-search'))mark(e.target);});
-        // Adição e remoção marcam o rascunho; cancelar a remoção não altera nada.
+        const tracked=panels.filter(p=>p.querySelector('[data-med-changed]'));
+        const baseline=new Map(tracked.map(p=>[p,{value:snapshot(p),pending:!p.querySelector('[data-med-changed]').disabled}]));
+        function dirty(){return tracked.some(p=>!p.querySelector('[data-med-changed]').disabled);}
+        function update(){
+            for(const panel of tracked){
+                const flag=panel.querySelector('[data-med-changed]'),initial=baseline.get(panel);
+                const changed=initial.pending||snapshot(panel)!==initial.value;
+                flag.disabled=!changed;
+                const note=panel.querySelector('[data-med-pending]');if(note)note.hidden=!changed;
+            }
+            const hasChanges=dirty(),isNew=root.dataset.isNew==='1';
+            root.querySelectorAll('[data-med-transition] button').forEach(b=>{b.disabled=hasChanges;b.title=hasChanges?'Salve as alterações pendentes primeiro.':'';});
+            root.querySelectorAll('[data-med-submit]').forEach(b=>{
+                b.disabled=b.value==='save'&&!isNew&&!hasChanges;
+                b.title=b.disabled?'Nenhuma alteração pendente.':'';
+            });
+            const note=root.querySelector('[data-med-save-note]');if(note)note.hidden=isNew||hasChanges;
+        }
+        form.addEventListener('input',e=>{if(!e.target.matches('.vt-picker-search'))update();});
+        form.addEventListener('change',e=>{if(!e.target.matches('.vt-picker-search'))update();});
         root.addEventListener('vt-med-updated',update);
         update();
-        root.querySelectorAll('[data-med-submit]').forEach(b=>b.disabled=false);
     }
 })();
 </script>

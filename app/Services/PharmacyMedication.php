@@ -1,7 +1,7 @@
 <?php
 namespace App\Services;
 use App\Models\User;
-use Illuminate\Support\Facades\{DB,Validator};
+use Illuminate\Support\Facades\{DB,Validator,Schema};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\QueryException;
@@ -13,6 +13,7 @@ final class PharmacyMedication {
     public const FLAGS=['standardized'=>'Padronizado','prescribable'=>'Habilitar para futura prescrição','requires_prescription'=>'Exige prescrição','lot_control'=>'Controle de lote','expiry_control'=>'Controle de validade','fractionable'=>'Permite fracionamento','patient_required'=>'Exige vínculo com paciente','high_alert'=>'Alta vigilância','antimicrobial'=>'Antimicrobiano','controlled'=>'Controle especial','manufacturer_required'=>'Exige fabricante identificado','sector_dispensing'=>'Permite dispensação por setor'];
     public const CONTROL=['A1','A2','A3','B1','B2','C1','C2','C3','C4','C5','Outra'];
     public const ID_REFS=['category_id'=>'categorias','class_id'=>'classes-terapeuticas','form_id'=>'formas-farmaceuticas','measure_id'=>'unidades-de-medida'];
+    private const ADMIN_IDENTITY=['code'];
     public const SLOTS=['ingredient'=>'principios-ativos','manufacturer'=>'fabricantes','route'=>'vias-de-administracao','frequency'=>'frequencias'];
     public static function allowed(User $u,string $p): bool {return PharmacyAccess::allows($u,'pharmacy.'.$p);}
     public static function scope(User $u): object {
@@ -37,7 +38,8 @@ final class PharmacyMedication {
         if(!self::tabWrite($u,$tab))return false;
         if($tab==='estoque')return self::allowed($u,'stock.parameters.manage')||self::allowed($u,'stock.parameters.propose');
         $manage=self::allowed($u,'medications.manage');
-        if(!in_array($r->status,['draft','submitted'],true)||($r->status==='submitted'&&!$manage))return false;
+        if($r->status==='active'&&(!$manage||!PharmacyApprovalQueue::available($u)))return false;
+        if(!in_array($r->status,['draft','submitted','active'],true)||($r->status==='submitted'&&!$manage))return false;
         if(in_array($tab,['identificacao','composicao','fabricantes'],true))return self::allowed($u,'catalog.view')&&($manage||self::allowed($u,'medications.draft'));
         if(!$manage)return false;
         return match($tab){
@@ -116,7 +118,7 @@ final class PharmacyMedication {
     private static function associations(int $id): array {
         return DB::table('pharmacy_medication_associations')->where('medication_id',$id)->orderBy('related_medication_id')->get(['related_medication_id','kind','quantity'])->map(fn($r)=>(array)$r)->all();
     }
-    private static function replaceLinks(object $c,int $id,string $slot,array $items): void {
+    private static function linkData(object $c,int $id,string $slot,array $items): array {
         $rows=[];$seen=[];
         foreach($items as $item){
             if(!is_array($item))self::invalid('items','Linha inválida.');
@@ -133,8 +135,14 @@ final class PharmacyMedication {
             if($slot==='ingredient')self::ref($c,'unidades-de-medida',(int)$v['measure_id'],'items');
             $rows[]=$v+['medication_id'=>$id,'slot'=>$slot,'measure_id'=>null,'amount'=>null,'registration'=>null,'barcode'=>null];
         }
+        $next=array_map(fn($v)=>array_intersect_key($v,array_flip(['reference_id','measure_id','amount','registration','barcode'])),$rows);
+        usort($next,fn($a,$b)=>(int)$a['reference_id']<=>(int)$b['reference_id']);
+        return $next;
+    }
+    private static function writeLinks(int $id,string $slot,array $items):void{
+        if(PharmacyMedicationChanges::same(self::links($id,$slot),$items))return;
         DB::table('pharmacy_medication_references')->where('medication_id',$id)->where('slot',$slot)->delete();
-        if($rows)DB::table('pharmacy_medication_references')->insert($rows);
+        if($items)DB::table('pharmacy_medication_references')->insert(array_map(fn($item)=>$item+['medication_id'=>$id,'slot'=>$slot],$items));
     }
     private static function items(array $input,string $field='items'): array {
         $v=self::validate($input,[$field=>'nullable|array|max:40',$field.'.*'=>'array']);
@@ -152,37 +160,40 @@ final class PharmacyMedication {
     }
     private static function prescribing(array $input): array {
         $v=self::validate($input,['reference_posology'=>'nullable|string|max:3000','dose_min'=>'nullable|numeric|gt:0|max:999999999|decimal:0,6','dose_max'=>'nullable|numeric|gt:0|max:999999999|decimal:0,6','dose_measure_id'=>'nullable|integer|min:1','interval_min'=>'nullable|integer|min:1|max:100000','interval_max'=>'nullable|integer|min:1|max:100000','instructions'=>'nullable|string|max:3000','technical_reference'=>'nullable|string|max:1000']);
+        try {$doses=PrescriptionDoseOptions::normalize($input['dose_options']??null);}
+        catch (\InvalidArgumentException $e) {self::invalid('dose_options',$e->getMessage());}
+        if($doses){
+            if(!isset($v['dose_measure_id']))self::invalid('dose_measure_id','Informe a unidade das doses selecionáveis.');
+            $v['dose_options']=$doses;
+        }
         if(isset($v['dose_min'],$v['dose_max'])&&$v['dose_min']>$v['dose_max'])self::invalid('dose_max','O limite máximo deve ser igual ou superior ao mínimo.');
         if(isset($v['interval_min'],$v['interval_max'])&&$v['interval_min']>$v['interval_max'])self::invalid('interval_max','O intervalo máximo deve ser igual ou superior ao mínimo.');
         if((isset($v['dose_min'])||isset($v['dose_max']))&&!isset($v['dose_measure_id']))self::invalid('dose_measure_id','Informe a unidade dos limites de dose.');
         if(array_filter($v,fn($x)=>$x!==null&&$x!=='')&&!($v['technical_reference']??null))self::invalid('technical_reference','Informe a fonte técnica dos parâmetros registrados.');
         return $v;
     }
-    public static function save(User $u,int $id,int $version,string $tab,array $input): void {
-        $c=self::scope($u);abort_unless(isset(self::TABS[$tab])&&$tab!=='historico'&&$tab!=='estoque',404);
-        self::tx(function()use($u,$c,$id,$version,$tab,$input){
-            $r=self::row($c,$id);abort_unless(self::canEdit($u,$r,$tab),403);abort_unless((int)$r->version===$version,409,'Registro alterado. Reabra a página.');
-            $before=self::snapshot($c,$r,$tab);$data=[];
+    private static function tabData(object $c,int $id,string $tab,array $input):array{
             switch($tab){
-                case 'identificacao':$data=self::identity($c,$input);break;
-                case 'configuracoes':$data=['configuration'=>self::json(self::configuration($input))];break;
-                case 'composicao':self::replaceLinks($c,$id,'ingredient',self::items($input));break;
-                case 'fabricantes':self::replaceLinks($c,$id,'manufacturer',self::items($input));break;
+                case 'identificacao':return array_diff_key(self::identity($c,$input),array_flip(['name_key','code_key']));
+                case 'configuracoes':return self::configuration($input);
+                case 'composicao':return ['items'=>self::linkData($c,$id,'ingredient',self::items($input))];
+                case 'fabricantes':return ['items'=>self::linkData($c,$id,'manufacturer',self::items($input))];
                 case 'prescricao':
                     $v=self::prescribing($input);
                     if(isset($v['dose_measure_id']))self::ref($c,'unidades-de-medida',(int)$v['dose_measure_id'],'dose_measure_id');
+                    $result=['fields'=>$v];
                     foreach(['routes'=>'route','frequencies'=>'frequency'] as $field=>$slot){
                         $ids=self::validate($input,[$field=>'nullable|array|max:40',$field.'.*'=>'integer|min:1|distinct'])[$field]??[];
-                        self::replaceLinks($c,$id,$slot,array_map(fn($x)=>['reference_id'=>$x],$ids));
+                        $result[$field]=self::linkData($c,$id,$slot,array_map(fn($x)=>['reference_id'=>$x],$ids));
                     }
-                    $data=['prescribing'=>self::json($v)];break;
+                    return $result;
                 case 'seguranca':
                     $v=self::validate($input,['review_status'=>'required|in:pending,reviewed','interaction_status'=>'nullable|in:not_assessed,documented,not_identified','contraindication_status'=>'nullable|in:not_assessed,documented,not_identified','alert_level'=>'nullable|in:info,warning,high','interactions'=>'nullable|string|max:5000','contraindications'=>'nullable|string|max:5000','alerts'=>'nullable|string|max:5000','technical_reference'=>'nullable|string|max:1000']);
                     if(($v['review_status']==='reviewed'||!empty($v['interactions'])||!empty($v['contraindications'])||!empty($v['alerts']))&&!($v['technical_reference']??null))self::invalid('technical_reference','Informe a fonte técnica.');
                     if($v['review_status']==='reviewed'&&(!in_array($v['interaction_status']??null,['documented','not_identified'],true)||!in_array($v['contraindication_status']??null,['documented','not_identified'],true)))self::invalid('review_status','Informe a situação da revisão de interações e contraindicações.');
                     if(($v['interaction_status']??null)==='documented'&&!($v['interactions']??null))self::invalid('interactions','Registre a informação técnica identificada.');
                     if(($v['contraindication_status']??null)==='documented'&&!($v['contraindications']??null))self::invalid('contraindications','Registre a informação técnica identificada.');
-                    $data=['safety'=>self::json($v)];break;
+                    return $v;
                 case 'associados':
                     $rows=[];$seen=[];foreach(self::items($input) as $item){
                         if(empty($item['related_medication_id'])){if(!empty($item['quantity']))self::invalid('items','Selecione o medicamento associado.');continue;}
@@ -191,13 +202,112 @@ final class PharmacyMedication {
                         if($other->id==$id||$other->status!=='active'||isset($seen[$other->id]))self::invalid('items','Selecione outro medicamento ativo sem duplicidade.');
                         $seen[$other->id]=true;$rows[]=$v+['medication_id'=>$id];
                     }
-                    DB::table('pharmacy_medication_associations')->where('medication_id',$id)->delete();if($rows)DB::table('pharmacy_medication_associations')->insert($rows);break;
+                    $next=array_map(fn($v)=>array_intersect_key($v,array_flip(['related_medication_id','kind','quantity'])),$rows);
+                    usort($next,fn($a,$b)=>(int)$a['related_medication_id']<=>(int)$b['related_medication_id']);
+                    return ['items'=>$next];
                 case 'fiscal':
                     $v=self::validate($input,['ncm'=>'nullable|regex:/^[0-9]{8}$/','cst'=>'nullable|regex:/^[0-9]{2,3}$/','cfop'=>'nullable|regex:/^[0-9]{4}$/','notes'=>'nullable|string|max:2000']);
-                    $data=['fiscal'=>self::json($v)];break;
+                    return $v;
+            }
+        abort(404);
+    }
+    private static function writeTab(object $c,int $id,string $tab,array $data):array{
+        switch($tab){
+            case 'identificacao':return self::identity($c,$data);
+            case 'configuracoes':return ['configuration'=>self::json($data)];
+            case 'composicao':self::writeLinks($id,'ingredient',$data['items']);return [];
+            case 'fabricantes':self::writeLinks($id,'manufacturer',$data['items']);return [];
+            case 'prescricao':
+                self::writeLinks($id,'route',$data['routes']);
+                self::writeLinks($id,'frequency',$data['frequencies']);
+                return ['prescribing'=>self::json($data['fields'])];
+            case 'seguranca':return ['safety'=>self::json($data)];
+            case 'associados':
+                DB::table('pharmacy_medication_associations')->where('medication_id',$id)->delete();
+                if($data['items'])DB::table('pharmacy_medication_associations')->insert(array_map(fn($item)=>$item+['medication_id'=>$id],$data['items']));
+                return [];
+            case 'fiscal':return ['fiscal'=>self::json($data)];
+        }
+        abort(404);
+    }
+    private static function revisionData(object $r):array{return self::decode($r->revision_data??null);}
+    private static function revisionSnapshot(object $c,object $r,string $tab):array{
+        $live=self::snapshot($c,$r,$tab);$revision=self::revisionData($r);
+        if(!array_key_exists($tab,$revision))return $live;
+        return $tab==='identificacao'?array_replace($live,$revision[$tab]):$revision[$tab];
+    }
+    public static function editorDetails(User $u,object $r):array{
+        $c=self::scope($u);$r=self::row($c,$r->id);$data=self::details($u,$r);
+        if($r->status==='active'&&($r->revision_status??null)&&PharmacyApprovalQueue::available($u))
+            foreach(array_keys($data) as $tab)if($tab!=='estoque')$data[$tab]=self::revisionSnapshot($c,$r,$tab);
+        return $data;
+    }
+    public static function revisionComparison(User $u,int $id):array{
+        $c=self::scope($u);$r=self::row($c,$id);$result=[];
+        abort_unless(PharmacyApprovalQueue::available($u),403);
+        foreach(self::revisionData($r) as $tab=>$data)if(self::canViewTab($u,$tab))
+            $result[$tab]=['before'=>self::snapshot($c,$r,$tab),'after'=>self::revisionSnapshot($c,$r,$tab)];
+        return $result;
+    }
+    private static function adminIdentity(array $data):array{return array_intersect_key($data,array_flip(self::ADMIN_IDENTITY));}
+    private static function technicalIdentity(array $data):array{return array_diff_key($data,array_flip(self::ADMIN_IDENTITY));}
+    private static function physicalChangeGuard(object $c,object $r,array $revision):void{
+        $identity=self::snapshot($c,$r,'identificacao');
+        $candidate=array_replace($identity,$revision['identificacao']??[]);
+        $physical=['name','trade_name','external_code','presentation','pack_quantity','measure_id','form_id'];
+        $changed=!PharmacyMedicationChanges::same(array_intersect_key($identity,array_flip($physical)),array_intersect_key($candidate,array_flip($physical)))
+            || isset($revision['composicao']);
+        if(!$changed)return;
+        $linked=Schema::hasTable('pharmacy_warehouse_links')&&DB::table('pharmacy_warehouse_links')->where('medication_id',$r->id)->exists();
+        $prescribed=Schema::hasTable('medical_prescription_items')&&Schema::hasColumn('medical_prescription_items','pharmacy_medication_id')&&DB::table('medical_prescription_items')->where('pharmacy_medication_id',$r->id)->exists();
+        if($linked||$prescribed)self::invalid('sections.identificacao.presentation','Este medicamento possui vínculo com estoque ou prescrições. Alterações na identidade física ou composição exigem um novo cadastro para preservar a rastreabilidade.');
+    }
+    private static function statusSnapshot(object $r):array{
+        return ['status'=>match($r->revision_status??null){'submitted'=>'submitted','draft','returned'=>'draft',default=>$r->status},'published_status'=>$r->status,'revision_status'=>$r->revision_status??null,'validated_by'=>$r->validated_by,'validated_at'=>$r->validated_at,'version'=>$r->version];
+    }
+    public static function save(User $u,int $id,int $version,string $tab,array $input): bool {
+        $c=self::scope($u);abort_unless(isset(self::TABS[$tab])&&$tab!=='historico'&&$tab!=='estoque',404);
+        return self::tx(function()use($u,$c,$id,$version,$tab,$input){
+            $r=self::row($c,$id);abort_unless(self::canEdit($u,$r,$tab),403);abort_unless((int)$r->version===$version,409,'Registro alterado. Reabra a página.');
+            $before=self::snapshot($c,$r,$tab);$next=self::tabData($c,$id,$tab,$input);
+            if($r->status!=='active'){
+                if(PharmacyMedicationChanges::same($before,$next))return false;
+                if(in_array($tab,['identificacao','composicao'],true))self::physicalChangeGuard($c,$r,[$tab=>$next]);
+                self::versioned($u,$c,$r,$version,self::writeTab($c,$id,$tab,$next));
+                self::audit($u,$c,$id,'updated',$tab,$before,self::snapshot($c,self::row($c,$id),$tab));
+                return true;
+            }
+            abort_unless($r->validated_by!==null,422,'Cadastro ativo sem validação registrada.');
+            $current=self::revisionSnapshot($c,$r,$tab);
+            if(PharmacyMedicationChanges::same($current,$next))return false;
+            $revision=self::revisionData($r);$data=[];$administrative=false;$technical=false;
+            if($tab==='fiscal'){
+                $administrative=true;$data=self::writeTab($c,$id,$tab,$next);
+            }elseif($tab==='identificacao'){
+                $admin=self::adminIdentity($next);
+                $administrative=!PharmacyMedicationChanges::same(self::adminIdentity($before),$admin);
+                if($administrative)$data=$admin+['code_key'=>self::key($admin['code'])];
+                $technical=!PharmacyMedicationChanges::same(self::technicalIdentity($current),self::technicalIdentity($next));
+                if($technical){
+                    $candidate=self::technicalIdentity($next);
+                    if(PharmacyMedicationChanges::same(self::technicalIdentity($before),$candidate))unset($revision[$tab]);
+                    else $revision[$tab]=$candidate;
+                }
+            }else{
+                $technical=true;
+                if(PharmacyMedicationChanges::same($before,$next))unset($revision[$tab]);
+                else $revision[$tab]=$next;
+            }
+            if($technical){
+                self::physicalChangeGuard($c,$r,$revision);
+                $data+=['revision_data'=>$revision?self::json($revision):null,
+                    'revision_status'=>$revision?(($r->revision_status??null)==='returned'?'returned':'draft'):null];
             }
             self::versioned($u,$c,$r,$version,$data);
-            self::audit($u,$c,$id,'updated',$tab,$before,self::snapshot($c,self::row($c,$id),$tab));
+            if($administrative)self::audit($u,$c,$id,'administrative_updated',$tab,$tab==='identificacao'?self::adminIdentity($before):$before,
+                $tab==='identificacao'?self::adminIdentity($next):$next);
+            if($technical)self::audit($u,$c,$id,'revision_updated',$tab,$current,$next);
+            return true;
         });
     }
     private static function validateForActivation(object $c,object $r): void{
@@ -224,10 +334,58 @@ final class PharmacyMedication {
         foreach(self::associations($r->id) as $a)if(self::row($c,(int)$a['related_medication_id'])->status!=='active')self::invalid('sections.associados.items','Existe produto associado inativo.');
     }
     public static function transition(User $u,int $id,int $version,string $target,string $reason=''): void {
+        self::transitionInternal($u,$id,$version,$target,$reason,false);
+    }
+
+    // Entrada separada, inacessível pelo controller normal; somente homologação local.
+    public static function simulateDemoRevision(User $u,int $id,int $version): void {
+        self::transitionInternal($u,$id,$version,'active',DemoPharmacyValidation::REASON,true);
+    }
+
+    private static function transitionInternal(User $u,int $id,int $version,string $target,string $reason,bool $simulation): void {
         $c=self::scope($u);abort_unless(self::canViewTab($u,'identificacao'),403);
-        self::tx(function()use($u,$c,$id,$version,$target,$reason){
+        self::tx(function()use($u,$c,$id,$version,$target,$reason,$simulation){
             $r=self::row($c,$id);$manage=self::allowed($u,'medications.manage');$data=[];
             abort_unless((int)$r->version===$version,409);
+            if($simulation){
+                abort_unless($target==='active'&&self::canValidatePermissions($u),403);
+                DemoPharmacyValidation::assertRevision($u,$c,$r,self::revisionData($r));
+            }
+            if($r->status==='active'&&$target!=='inactive'){
+                abort_unless($manage,403);
+                abort_unless($r->validated_by!==null,422,'Cadastro ativo sem validação registrada.');
+                $revision=self::revisionData($r);$state=$r->revision_status??null;
+                $before=self::statusSnapshot($r);
+                if($target==='draft'&&$state==='submitted'){
+                    if(trim($reason)===''||mb_strlen($reason)>1000)self::invalid('reason','Informe o motivo da devolução.');
+                    self::versioned($u,$c,$r,$version,['revision_status'=>'returned']);
+                }elseif($target==='submitted'&&in_array($state,['draft','returned'],true)){
+                    abort_unless(self::canCreate($u),403);
+                    if(!$revision)self::invalid('changes','Nenhuma alteração técnica para validar.');
+                    self::versioned($u,$c,$r,$version,['revision_status'=>'submitted']);
+                }elseif($target==='active'&&$state==='submitted'){
+                    abort_unless($simulation||self::canValidate($u),403);
+                    if(!$revision)self::invalid('changes','Nenhuma alteração técnica para validar.');
+                    self::physicalChangeGuard($c,$r,$revision);
+                    // Valida novamente as referências e os dados, antes de publicar.
+                    $updates=[];$prior=[];
+                    foreach($revision as $tab=>$data){
+                        abort_unless(in_array($tab,['identificacao','configuracoes','composicao','prescricao','seguranca','fabricantes','associados'],true),422);
+                        abort_unless(self::canViewTab($u,$tab),403);
+                        $prior[$tab]=self::snapshot($c,$r,$tab);
+                        $candidate=self::revisionSnapshot($c,$r,$tab);
+                        $input=$tab==='prescricao'?($candidate['fields']+['routes'=>array_column($candidate['routes'],'reference_id'),'frequencies'=>array_column($candidate['frequencies'],'reference_id')]):$candidate;
+                        $checked=self::section($tab,fn()=>self::tabData($c,$id,$tab,$input));
+                        $updates+=self::writeTab($c,$id,$tab,$checked);
+                    }
+                    self::versioned($u,$c,$r,$version,$updates+['revision_status'=>null,'revision_data'=>null,'validated_by'=>$u->id,'validated_at'=>now()]);
+                    $published=self::row($c,$id);
+                    self::validateForActivation($c,$published);
+                    foreach($prior as $tab=>$snapshot)self::audit($u,$c,$id,'updated',$tab,$snapshot,self::snapshot($c,$published,$tab));
+                }else abort(422,'Transição de revisão indisponível.');
+                self::audit($u,$c,$id,'status_changed','situacao',$before,self::statusSnapshot(self::row($c,$id))+['reason'=>$reason,'revision'=>true,'homologacao_demo'=>$simulation]);
+                return;
+            }
             if($r->status==='draft'&&$target==='submitted')abort_unless(self::canCreate($u),403);
             elseif($r->status==='submitted'&&$target==='active'){
                 abort_unless(self::canValidate($u),403);
@@ -236,17 +394,25 @@ final class PharmacyMedication {
                 abort_unless($manage,403);
                 if(trim($reason)===''||mb_strlen($reason)>1000)self::invalid('reason','Informe o motivo (até 1000 caracteres).');
                 if($target==='draft')$data=['validated_by'=>null,'validated_at'=>null];
+                if($target==='inactive'&&($r->revision_status??null)){
+                    self::audit($u,$c,$id,'revision_cancelled','situacao',self::statusSnapshot($r),['status'=>'inactive','reason'=>$reason,'revision'=>true]);
+                    $data+=['revision_status'=>null,'revision_data'=>null];
+                }
             }else abort(422,'Transição indisponível.');
             self::versioned($u,$c,$r,$version,$data+['status'=>$target]);
             self::audit($u,$c,$id,'status_changed','situacao',self::snapshot($c,$r,'situacao'),self::snapshot($c,self::row($c,$id),'situacao')+['reason'=>$reason]);
         });
     }
-    // Registro local ativo, sem afirmar consulta externa ao conselho.
-    public static function canValidate(User $u): bool {
+    public static function canValidatePermissions(User $u): bool {
         foreach(['identificacao','configuracoes','composicao','prescricao','seguranca','fabricantes','associados'] as $tab)
             if(!self::canViewTab($u,$tab))return false;
         foreach(['view','medications.view','medications.manage','catalog.view','prescribing.configure','safety.configure','controlled.manage'] as $permission)
             if(!self::allowed($u,$permission))return false;
+        return true;
+    }
+    // Validação profissional continua exigindo CRF; a simulação não passa por esta entrada.
+    public static function canValidate(User $u): bool {
+        if(!self::canValidatePermissions($u))return false;
         return DB::table('professional_registrations')->where('user_id',$u->id)
             ->whereRaw("upper(trim(council)) = ?",['CRF'])->where('active',true)->whereNull('deleted_at')
             ->whereRaw("length(trim(registration_number)) > 0")->whereRaw("length(trim(registration_state)) = 2")
@@ -277,22 +443,26 @@ final class PharmacyMedication {
                 abort_unless(is_string($tab)&&isset(self::TABS[$tab])&&self::canEdit($u,$r,$tab),403);
             foreach($changed as $tab=>$value)abort_unless((string)$value==='1',422);
             if($intent==='save')abort_unless(collect(array_keys(self::TABS))->contains(fn($tab)=>self::canEdit($u,$r,$tab)),403);
-            if($intent==='submit')abort_unless($r->status==='draft'&&self::canCreate($u),403);
-            if($intent==='validate')abort_unless(in_array($r->status,['draft','submitted'],true)&&self::canValidate($u),403);
+            if($intent==='submit')abort_unless(($r->status==='draft'||($r->status==='active'&&self::allowed($u,'medications.manage')))&&self::canCreate($u),403);
+            if($intent==='validate')abort_unless(in_array($r->status,['draft','submitted','active'],true)&&self::canValidate($u),403);
+            $modified=$new;
             if($new)$id=self::section('identificacao',fn()=>self::create($u,$sections['identificacao']??[]));
             foreach(array_keys(self::TABS) as $tab){
                 if(!isset($changed[$tab])||($new&&$tab==='identificacao'))continue;
                 $input=$sections[$tab]??[];
                 if($tab==='estoque'){
                     $operation=self::allowed($u,'stock.parameters.manage')?'approve':'propose';
-                    self::section($tab,fn()=>self::stock($u,$id,$stockVersion,$operation,$input));
+                    $modified=self::section($tab,fn()=>self::stock($u,$id,$stockVersion,$operation,$input))||$modified;
                 }else{
                     $current=self::row($c,$id);
-                    self::section($tab,fn()=>self::save($u,$id,(int)$current->version,$tab,$input));
+                    $modified=self::section($tab,fn()=>self::save($u,$id,(int)$current->version,$tab,$input))||$modified;
                 }
             }
+            if($intent==='save'&&!$modified)self::invalid('changes','Nenhuma alteração foi identificada.');
             $current=self::row($c,$id);
-            if($intent==='submit'||($intent==='validate'&&$current->status==='draft')){
+            if($current->status==='active'&&in_array($intent,['submit','validate'],true)&&!($current->revision_status??null))
+                self::invalid('changes','Nenhuma alteração técnica para validar. Use Salvar alterações para os dados administrativos.');
+            if($intent==='submit'||($intent==='validate'&&($current->status==='draft'||($current->status==='active'&&$current->revision_status!=='submitted')))){
                 self::section('identificacao',fn()=>self::transition($u,$id,(int)$current->version,'submitted'));
             }
             if($intent==='validate'){
@@ -305,11 +475,11 @@ final class PharmacyMedication {
     private static function unitParameters(object $c,int $id): ?object {
         return DB::table('pharmacy_medication_unit_parameters')->where('medication_id',$id)->where('network_id',$c->network_id)->where('unit_id',$c->unit_id)->first();
     }
-    public static function stock(User $u,int $id,int $version,string $action,array $input): void{
+    public static function stock(User $u,int $id,int $version,string $action,array $input): bool{
         $c=self::scope($u);
         abort_unless(in_array($action,['propose','approve','accept'],true),422);
         abort_unless(self::tabWrite($u,'estoque')&&self::allowed($u,$action==='propose'?'stock.parameters.propose':'stock.parameters.manage'),403);
-        self::tx(function()use($u,$c,$id,$version,$action,$input){
+        return self::tx(function()use($u,$c,$id,$version,$action,$input){
             $r=self::row($c,$id);$old=self::unitParameters($c,$id);
             abort_unless((int)($old->version??0)===$version,409);
             if($action==='accept'){
@@ -324,10 +494,13 @@ final class PharmacyMedication {
                 if(!($v['notes']??null))self::invalid('notes','Informe a referência ou orientação de conservação.');
             }
             $data=$action==='propose'?['proposal'=>self::json($v)]:['approved'=>self::json($v),'proposal'=>null];
+            $candidate=(object)array_replace((array)($old??(object)[]),$data);
+            if($old&&PharmacyMedicationChanges::same(PharmacyMedicationChanges::stockData($old),PharmacyMedicationChanges::stockData($candidate)))return false;
             $data+=['updated_by'=>$u->id,'version'=>$version+1,'updated_at'=>now()];
             if($old)abort_unless(DB::table('pharmacy_medication_unit_parameters')->where('id',$old->id)->where('network_id',$c->network_id)->where('unit_id',$c->unit_id)->where('version',$version)->update($data)===1,409);
             else DB::table('pharmacy_medication_unit_parameters')->insert($data+['medication_id'=>$id,'network_id'=>$c->network_id,'unit_id'=>$c->unit_id,'created_at'=>now()]);
             self::audit($u,$c,$id,'stock_'.$action,'estoque',$old?(array)$old:null,(array)self::unitParameters($c,$id));
+            return true;
         });
     }
     public static function details(User $u,object $r): array {

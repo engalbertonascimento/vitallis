@@ -36,7 +36,7 @@ final class PatientRecordTabs
             'label'=>'Prescrições',
             'prefixes'=>['prescriptions.'],
             'view'=>['prescriptions.view'=>'Visualizar prescrições'],
-            'actions'=>['prescriptions.create'=>'Criar prescrições','prescriptions.print'=>'Imprimir prescrições'],
+            'actions'=>['prescriptions.create'=>'Criar prescrições','prescriptions.copy'=>'Copiar prescrições anteriores','prescriptions.print'=>'Imprimir prescrições'],
         ],
         'exams' => [
             'label'=>'Exames',

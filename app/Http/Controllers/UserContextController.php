@@ -32,11 +32,7 @@ class UserContextController extends Controller
         });
         $request->session()->regenerate(true);
         WorkContext::activate($request,$row);
-        if (\App\Services\PharmacyNavigation::isActive($request->user())) {
-            return \App\Services\PharmacyNavigation::redirect($request->user())
-                ->with('success','Contexto atualizado para '.$row->role_name.'.');
-        }
-        return redirect()->route($request->user()->hasPermission('dashboard.view')?'dashboard':'context.index')
+        return \App\Services\RoleHomePage::redirect($request->user())
             ->with('success','Contexto atualizado para '.$row->role_name.'.');
     }
 }

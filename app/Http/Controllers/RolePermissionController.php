@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Network,Permission,Role,Unit};
-use App\Services\{FunctionalPermissionCatalog as Catalog,RolePermissionAccess as Access,RolePermissionTemplate,WorkContext};
-use Illuminate\Http\{RedirectResponse,Request};
+use App\Services\{FunctionalPermissionCatalog as Catalog,RolePermissionAccess as Access,RolePermissionTemplate,WorkContext,RoleHomePage};
+use Illuminate\Http\{JsonResponse,RedirectResponse,Request};
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -40,39 +40,63 @@ class RolePermissionController extends Controller
         abort_if(isset($v['network_id'])&&(int)$v['network_id']!==(int)$unit->network_id,403,'A unidade não pertence à rede informada.');
         return $unit;
     }
+    // Fonte única das funções disponíveis: cadastro real, função ativa e escopo autorizado.
+    private function availableRoles(Unit $unit, bool $withCount=false)
+    {
+        $normalize=fn(string $s)=>Str::lower(Str::ascii($s));
+        return Role::query()->where('active',true)->where('slug','!=','vitallis-admin')
+            ->where(fn($q)=>$q->where('scope_type','global')
+                ->orWhere(fn($n)=>$n->where('scope_type','network')->where('network_id',$unit->network_id))
+                ->orWhere(fn($u)=>$u->where('scope_type','unit')->where('network_id',$unit->network_id)->where('unit_id',$unit->id)))
+            ->when($withCount,fn($q)=>$q->withCount('permissions'))->get()
+            ->filter(fn($r)=>Access::roleInUnit($r,$unit))
+            ->sort(fn($a,$b)=>strcmp($normalize($a->name),$normalize($b->name))?:($a->id<=>$b->id))->values();
+    }
     public function index(Request $request): View|RedirectResponse
     {
         abort_unless($request->user()->hasPermission('roles.view'),403);
-        if($request->filled('unit_id')){
-            $unit=$this->target($request);
-            return redirect()->route('roles.list',$this->backQuery($request,$unit));
-        }
-        $v=$request->validate(['network_id'=>'nullable|integer|min:1']);
+        $v=$request->validate(['network_id'=>'nullable|integer|min:1','unit_id'=>'nullable|integer|min:1',
+            'role_id'=>'nullable|integer|min:1','section'=>'nullable|in:home']);
+        $homeSection=($v['section']??null)==='home';
         [$networks,$units]=$this->choices($request);
-        $networkId=(int)($v['network_id']??0);
+        $unit=$request->filled('unit_id')?$this->target($request):null;
+        $networkId=(int)($unit?->network_id??$v['network_id']??0);
         if($networkId)abort_unless($networks->contains('id',$networkId),403);
-        return view('roles.index',compact('networks','units','networkId'));
+        $roleChoices=$unit?$this->availableRoles($unit,true):collect();
+        if($request->filled('role_id')){
+            abort_unless($unit,422,'Selecione uma unidade antes da função.');
+            $selected=$roleChoices->firstWhere('id',(int)$v['role_id']);
+            abort_unless($selected,403,'Função indisponível nesta unidade.');
+            return redirect()->route($homeSection?'roles.home-page':'roles.edit',['role'=>$selected->id,'network_id'=>$unit->network_id,'unit_id'=>$unit->id]);
+        }
+        if($homeSection){
+            $query=array_filter(['network_id'=>$networkId,'unit_id'=>$unit?->id]);
+            return view('roles.home-context',compact('networks','units','networkId','unit','roleChoices','query'));
+        }
+        return $this->contextPage($request,$networks,$units,$networkId,$unit,$roleChoices);
     }
+    // A rota anterior continua compatível: mostra a mesma central integrada.
     public function listing(Request $request): View
     {
         abort_unless($request->user()->hasPermission('roles.view'),403);
         $unit=$this->target($request,true);
+        [$networks,$units]=$this->choices($request);
+        return $this->contextPage($request,$networks,$units,(int)$unit->network_id,$unit,$this->availableRoles($unit,true));
+    }
+    private function contextPage(Request $request,$networks,$units,int $networkId,?Unit $unit,$roleChoices): View
+    {
         $nav=$this->navigation($request);
-        $search=$nav['q']??'';
-        $normalize=fn(string $s)=>Str::lower(Str::ascii($s));
-        $roles=Role::query()->where('active',true)->where('slug','!=','vitallis-admin')
-            ->where(fn($q)=>$q->where('scope_type','global')
-                ->orWhere(fn($n)=>$n->where('scope_type','network')->where('network_id',$unit->network_id))
-                ->orWhere(fn($u)=>$u->where('scope_type','unit')->where('network_id',$unit->network_id)->where('unit_id',$unit->id)))
-            ->withCount('permissions')->get()
-            ->filter(fn($r)=>Access::roleInUnit($r,$unit))
-            ->filter(fn($r)=>$search===''||str_contains($normalize($r->name),$normalize($search)))
-            ->sort(fn($a,$b)=>strcmp($normalize($a->name),$normalize($b->name))?:($a->id<=>$b->id))->values();
-        $perPage=8;
-        $page=min($nav['page']??1,max(1,(int)ceil($roles->count()/$perPage)));
-        $roles=new LengthAwarePaginator($roles->forPage($page,$perPage)->values(),$roles->count(),$perPage,$page,
-            ['path'=>route('roles.list'),'query'=>['network_id'=>$unit->network_id,'unit_id'=>$unit->id]+($search!==''?['q'=>$search]:[])]);
-        return view('roles.list',compact('unit','roles','search'));
+        $search=$unit?($nav['q']??''):'';
+        $roles=null;
+        if($unit){
+            $normalize=fn(string $s)=>Str::lower(Str::ascii($s));
+            $filtered=$roleChoices->filter(fn($r)=>$search===''||str_contains($normalize($r->name),$normalize($search)))->values();
+            $perPage=8;
+            $page=min($nav['page']??1,max(1,(int)ceil($filtered->count()/$perPage)));
+            $roles=new LengthAwarePaginator($filtered->forPage($page,$perPage)->values(),$filtered->count(),$perPage,$page,
+                ['path'=>route('roles.index'),'query'=>['network_id'=>$unit->network_id,'unit_id'=>$unit->id]+($search!==''?['q'=>$search]:[])]);
+        }
+        return view('roles.index',compact('networks','units','networkId','unit','roleChoices','roles','search'));
     }
     public function create(Request $request): View
     {
@@ -86,7 +110,7 @@ class RolePermissionController extends Controller
         $networkChoices=$networks->filter(fn($n)=>Access::network($user,(int)$n->id))->pluck('id')->map(fn($id)=>(int)$id)->all();
         $permissions=Permission::query()->orderBy('slug')->get();
         $groups=Catalog::group($permissions);
-        $returnUrl=$target?route('roles.list',$this->backQuery($request,$target)):route('roles.index',array_filter(['network_id'=>$networkId]));
+        $returnUrl=$target?route('roles.index',$this->backQuery($request,$target)):route('roles.index',array_filter(['network_id'=>$networkId]));
         $roleTemplates=RolePermissionTemplate::options($user,'create');
         return view('roles.create',compact('networks','units','networkId','unitId','canGlobal','networkChoices','groups','returnUrl','roleTemplates'));
     }
@@ -154,9 +178,55 @@ class RolePermissionController extends Controller
         $groups=Catalog::group($permissions);
         $revision=$this->revision($request,$role,$unit,$state,$mode);
         $query=$this->backQuery($request,$unit);
-        $returnUrl=route('roles.list',$query);
+        $returnUrl=route('roles.index',$query);
         $roleTemplates=$canSave?RolePermissionTemplate::options($user,$mode,$role,$unit):[];
-        return view('roles.edit',compact('role','unit','mode','canSave','canDefaults','groups','defaultPermissionIds','overrides','revision','query','returnUrl','roleTemplates'));
+        [$networks,$units]=$this->choices($request);
+        $networkId=(int)$unit->network_id;
+        $roleChoices=$this->availableRoles($unit);
+        return view('roles.edit',compact('role','unit','mode','canSave','canDefaults','groups','defaultPermissionIds','overrides','revision','query','returnUrl','roleTemplates','networks','units','networkId','roleChoices'));
+    }
+    public function homePage(Request $request,Role $role): View
+    {
+        abort_unless($request->user()->hasPermission('roles.view'),403);
+        $unit=$this->target($request,true);$this->authorizeRole($request,$role,$unit);
+        $canSave=$request->user()->hasPermission('unit_permissions.manage');
+        $pages=RoleHomePage::options($role,$unit);
+        $selected=RoleHomePage::configured($role->id,$unit->id);
+        $query=$this->backQuery($request,$unit);
+        [$networks,$units]=$this->choices($request);
+        $networkId=(int)$unit->network_id;
+        $roleChoices=$this->availableRoles($unit);
+        return view('roles.home-page',compact('role','unit','canSave','pages','selected','query','networks','units','networkId','roleChoices'));
+    }
+    public function updateHomePage(Request $request,Role $role): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('roles.view')&&$request->user()->hasPermission('unit_permissions.manage'),403);
+        $unit=$this->target($request,true);$this->authorizeRole($request,$role,$unit);
+        $v=$request->validate(['page_key'=>'required|string|max:100','previous'=>'nullable|string|max:100']);
+        DB::transaction(function()use($request,$role,$unit,$v){
+            $fresh=$role->fresh();abort_unless($fresh,403);$this->authorizeRole($request,$fresh,$unit);
+            $before=RoleHomePage::configured($fresh->id,$unit->id);
+            abort_unless(($v['previous']??null)===$before,409,'Configuração alterada. Reabra a tela.');
+            $after=$v['page_key']==='automatic'?null:$v['page_key'];
+            if($after!==null&&!array_key_exists($after,RoleHomePage::options($fresh,$unit))){
+                throw \Illuminate\Validation\ValidationException::withMessages(['page_key'=>'Esta tela não está autorizada para a função nesta unidade.']);
+            }
+            if($before===$after)return;
+            $where=['role_id'=>$fresh->id,'unit_id'=>$unit->id];
+            if($after===null) DB::table('role_unit_home_pages')->where($where)->delete();
+            else DB::table('role_unit_home_pages')->updateOrInsert($where,['page_key'=>$after,'updated_at'=>now()]);
+            $this->audit($request,$fresh,$unit,'home_page',['page_key'=>['before'=>$before,'after'=>$after]]);
+        });
+        return redirect()->route('roles.home-page',['role'=>$role->id]+$this->backQuery($request,$unit))->with('success','Tela inicial atualizada para esta função e unidade.');
+    }
+    private function savedMatrix(Request $request,Role $role,Unit $unit,string $mode,string $message): JsonResponse
+    {
+        $fresh=$role->fresh();abort_unless($fresh,403);
+        $state=$this->state($fresh,$unit);
+        [$permissions,$defaults,$overrides]=$state;
+        return response()->json(['message'=>$message,'revision'=>$this->revision($request,$fresh,$unit,$state,$mode),
+            'defaults'=>$defaults,'overrides'=>(object)$overrides->map(fn($row)=>$row->allowed?'allow':'deny')->all(),
+            'ids'=>$permissions->pluck('id')->map(fn($id)=>(int)$id)->all()]);
     }
     private function audit(Request $request,Role $role,?Unit $unit,string $operation,array $changes): void
     {
@@ -166,7 +236,7 @@ class RolePermissionController extends Controller
             'network_id'=>$unit?->network_id??$role->network_id,'unit_id'=>$unit?->id??$role->unit_id,
             'operation'=>$operation,'changes'=>json_encode($changes,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),'created_at'=>now()]);
     }
-    public function update(Request $request,Role $role): RedirectResponse
+    public function update(Request $request,Role $role): RedirectResponse|JsonResponse
     {
         abort_unless($request->user()->hasPermission('unit_permissions.manage'),403);
         $unit=$this->target($request);$this->authorizeRole($request,$role,$unit);
@@ -190,9 +260,10 @@ class RolePermissionController extends Controller
             }
             $this->audit($request,$role,$unit,'unit',$changes);
         });
+        if($request->expectsJson())return $this->savedMatrix($request,$role,$unit,'unit','Permissões salvas nesta unidade.');
         return redirect()->route('roles.edit',['role'=>$role->id]+$this->backQuery($request,$unit))->with('success','Permissões da função atualizadas para esta unidade.');
     }
-    public function updateDefaults(Request $request,Role $role): RedirectResponse
+    public function updateDefaults(Request $request,Role $role): RedirectResponse|JsonResponse
     {
         $unit=$this->target($request);abort_unless(Access::defaults($request->user(),$role,$unit),403,'Padrão da função indisponível para este perfil.');
         $v=$request->validate(['revision'=>'required|string|size:64','permissions'=>'nullable|array','permissions.*'=>'integer|distinct|exists:permissions,id']);
@@ -213,6 +284,7 @@ class RolePermissionController extends Controller
             if($changes)$role->permissions()->sync($after);
             $this->audit($request,$role,null,'defaults',$changes);
         });
+        if($request->expectsJson())return $this->savedMatrix($request,$role,$unit,'defaults','Permissões padrão salvas.');
         return redirect()->route('roles.edit',['role'=>$role->id,'mode'=>'defaults']+$this->backQuery($request,$unit))->with('success','Permissões padrão da função atualizadas.');
     }
 }

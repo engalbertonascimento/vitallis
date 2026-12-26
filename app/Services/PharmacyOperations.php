@@ -57,10 +57,14 @@ final class PharmacyOperations
     public static function allow(User $u,string $slug):bool{return PharmacyAccess::allows($u,'pharmacy.view')&&PharmacyAccess::allows($u,'pharmacy.'.$slug);}
     public static function visible(User $u):array{
         if(!Schema::hasTable('pharmacy_operations'))return [];
-        return array_filter(self::PAGES,fn($p)=>collect($p[1])->contains(fn($slug)=>self::allow($u,$slug)));
+        return array_filter(self::PAGES,fn($p,$page)=>self::pageAllowed($u,$page),ARRAY_FILTER_USE_BOTH);
+    }
+    private static function pageAllowed(User $u,string $page):bool{
+        return isset(self::PAGES[$page])&&(collect(self::PAGES[$page][1])->contains(fn($s)=>self::allow($u,$s))
+            ||($page==='aprovacoes'&&PharmacyApprovalQueue::available($u)));
     }
     public static function context(User $u,string $page):object{
-        abort_unless(isset(self::PAGES[$page])&&collect(self::PAGES[$page][1])->contains(fn($s)=>self::allow($u,$s)),403);
+        abort_unless(self::pageAllowed($u,$page),403);
         $c=WorkContext::current($u);abort_unless($c&&$c->unit_id&&$c->network_id,403);return $c;
     }
     public static function mutex():void{
@@ -81,6 +85,7 @@ final class PharmacyOperations
     public static function data(object $row):array{return json_decode($row->payload,true,512,JSON_THROW_ON_ERROR);}
     private static function med(object $c,int $id,bool $active=true):object{
         $q=DB::table('pharmacy_medications')->where('network_id',$c->network_id)->where('id',$id);
+        if(!app()->environment('local','testing'))$q->where('code','not like','VTDEMO-F01-%')->where('name','not like','[DEMO]%');
         if($active)$q->where('status','active')->whereNotNull('validated_by');
         $r=$q->first();abort_unless($r,404,'Medicamento indisponível.');return $r;
     }
@@ -93,7 +98,10 @@ final class PharmacyOperations
         if(!DB::table('unit_settings as s')->join('units as u','u.id','=','s.unit_id')->where('s.unit_id',$unit)->where('u.network_id',$network)->where('u.active',1)->whereNull('u.deleted_at')->where('s.has_pharmacy',1)->where('s.has_medication_dispensing',1)->exists())return collect();
         return DB::table('pharmacy_medications as m')->join('catalog_reference_entries as r','r.id','=','m.measure_id')
             ->where('m.network_id',$network)->where('r.network_id',$network)->where('r.kind','unidades-de-medida')->where('r.status','active')
-            ->where('m.status','active')->whereNotNull('m.validated_by')->orderBy('m.name')
+            ->where('m.status','active')->whereNotNull('m.validated_by')
+            // A carga de homologação nunca pode alimentar prescrições fora do ambiente local/teste.
+            ->when(!app()->environment('local','testing'),fn($q)=>$q->where('m.code','not like','VTDEMO-F01-%')->where('m.name','not like','[DEMO]%'))
+            ->orderBy('m.name')
             ->get(['m.id','m.name','m.presentation','m.configuration','r.code as measure_code','r.name as measure_name'])
             ->filter(fn($m)=>(bool)(json_decode($m->configuration??'{}',true)['prescribable']??false))->values();
     }

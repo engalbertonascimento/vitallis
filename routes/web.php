@@ -325,6 +325,11 @@ Route::middleware([
         [RolePermissionController::class, 'index']
     )->name('roles.index');
 
+    Route::get('/funcoes-permissoes/{role}/tela-inicial', [RolePermissionController::class, 'homePage'])
+        ->whereNumber('role')->name('roles.home-page');
+    Route::put('/funcoes-permissoes/{role}/tela-inicial', [RolePermissionController::class, 'updateHomePage'])
+        ->whereNumber('role')->middleware('permission:unit_permissions.manage')->name('roles.update-home-page');
+
     Route::get('/funcoes-permissoes/lista', [RolePermissionController::class, 'listing'])->name('roles.list');
 
     Route::get(

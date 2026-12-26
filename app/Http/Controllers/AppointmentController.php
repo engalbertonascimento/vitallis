@@ -6,6 +6,8 @@ use App\Models\Appointment;
 use App\Models\Patient;
 use App\Models\Schedule;
 use App\Models\Unit;
+use App\Models\Network;
+use App\Services\WorkContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -24,13 +26,32 @@ class AppointmentController extends Controller
 public function index(Request $request): View
 {
     $user = $request->user();
+    $work = WorkContext::current($user);
+    $globalConsultation = $work && $work->slug === 'vitallis-admin'
+        && !$work->unit_id && !$work->network_id && $user->isVitallisAdmin();
+    $agendaNetworks = collect();
+    $agendaUnits = collect();
+    $agendaNetworkId = null;
+    $agendaUnitId = null;
     $context = $this->activeContext($request);
 
-    if (! $user->isVitallisAdmin() && ! $context) {
-        abort(403, 'Selecione uma unidade de trabalho para acessar a agenda.');
-    }
-
-    if (! $context) {
+    if ($globalConsultation) {
+        // A consulta global não altera a sessão, os vínculos ou o contexto operacional.
+        $selection = $request->validate(['network_id'=>'nullable|integer|min:1','unit_id'=>'nullable|integer|min:1']);
+        $agendaNetworkId = isset($selection['network_id']) ? (int)$selection['network_id'] : null;
+        $agendaUnitId = isset($selection['unit_id']) ? (int)$selection['unit_id'] : null;
+        $agendaNetworks = Network::query()->where('active',true)->orderBy('name')->get(['id','name']);
+        $agendaUnits = Unit::query()->where('active',true)
+            ->whereHas('network',fn($query)=>$query->where('active',true))
+            ->orderBy('name')->get(['id','network_id','name','city','state']);
+        if ($agendaNetworkId) abort_unless($agendaNetworks->contains('id',$agendaNetworkId),403,'Rede indisponível.');
+        $context = null;
+        if ($agendaUnitId) {
+            $unit=$agendaUnits->firstWhere('id',$agendaUnitId);
+            abort_unless($agendaNetworkId && $unit && (int)$unit->network_id===$agendaNetworkId,403,'Unidade indisponível na rede selecionada.');
+            $context=(object)['network_id'=>$agendaNetworkId,'unit_id'=>$agendaUnitId];
+        }
+    } elseif (!$context) {
         abort(403, 'Selecione uma unidade de trabalho para acessar a agenda.');
     }
 
@@ -41,6 +62,13 @@ public function index(Request $request): View
             : now()->startOfDay();
     } catch (\Throwable $e) {
         $date = now()->startOfDay();
+    }
+
+    $agendaView = compact('user','context','date','globalConsultation','agendaNetworks','agendaUnits','agendaNetworkId','agendaUnitId');
+    if (!$context) {
+        return view('appointments.index',$agendaView+[
+            'schedules'=>collect(),'appointments'=>collect(),'professionals'=>collect(),'specialties'=>collect(),
+        ]);
     }
 
     // Grades válidas para o dia selecionado
@@ -146,10 +174,7 @@ public function index(Request $request): View
         ->orderBy('starts_at')
         ->get();
 
-    return view('appointments.index', [
-        'user' => $user,
-        'context' => $context,
-        'date' => $date,
+    return view('appointments.index', $agendaView + [
         'schedules' => $schedules,
         'appointments' => $appointments,
         'professionals' => $professionals,
@@ -557,6 +582,13 @@ public function index(Request $request): View
         Request $request
     ): ?object {
         $user = $request->user();
+        $work = WorkContext::current($user);
+        if ($work) {
+            // A consulta de uma agenda global nunca se torna contexto de escrita.
+            return $work->unit_id && $work->network_id
+                ? (object)['network_id'=>$work->network_id,'unit_id'=>$work->unit_id]
+                : null;
+        }
 
         /*
          * Primeiro tenta a sessão.
@@ -764,6 +796,19 @@ public function start(
                 ]);
             }
 
+            $rules = DB::table('unit_settings')->where('unit_id', $lockedAppointment->unit_id)->first();
+            if (($rules?->requires_nursing_triage || $rules?->requires_nursing_before_medical)
+                && ! DB::table('nursing_assessments')
+                    ->where('appointment_id', $lockedAppointment->id)
+                    ->where('network_id', $lockedAppointment->network_id)
+                    ->where('unit_id', $lockedAppointment->unit_id)
+                    ->where('patient_id', $lockedAppointment->patient_id)
+                    ->exists()) {
+                throw ValidationException::withMessages([
+                    'appointment' => 'Realize o acolhimento de enfermagem antes de iniciar o atendimento.',
+                ]);
+            }
+
             $startedAt = now();
             \App\Services\PatientMovement::enter($lockedAppointment,$user->id,'medical',$startedAt,$lockedAppointment->schedule?->service_location_id);
 
@@ -901,6 +946,23 @@ public function complete(
                 throw ValidationException::withMessages([
                     'appointment' =>
                         'Este atendimento não está mais em andamento.',
+                ]);
+            }
+
+            $rules = DB::table('unit_settings')->where('unit_id', $lockedAppointment->unit_id)->first();
+            if ($rules?->requires_clinical_record_before_completion
+                && ! DB::table('medical_encounters as m')
+                    ->where('m.appointment_id', $lockedAppointment->id)
+                    ->where('m.network_id', $lockedAppointment->network_id)
+                    ->where('m.unit_id', $lockedAppointment->unit_id)
+                    ->where('m.patient_id', $lockedAppointment->patient_id)
+                    ->whereNull('m.deleted_at')
+                    ->where(fn ($q) => $q->whereNotNull('m.assessment')->orWhereNotNull('m.history')
+                        ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('clinical_evolutions as ce')
+                            ->whereColumn('ce.medical_encounter_id', 'm.id')))
+                    ->exists()) {
+                throw ValidationException::withMessages([
+                    'appointment' => 'Registre as informações clínicas antes de finalizar o atendimento.',
                 ]);
             }
 

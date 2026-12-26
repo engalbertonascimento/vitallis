@@ -2,9 +2,9 @@
 
 ## Operação
 
-1. Abra **Funções e Permissões** no menu. Selecione a rede e a unidade; clique em **Consultar funções**.
-2. A listagem é separada, ordenada pelo nome (incluindo acentos) e paginada de oito em oito. Pesquise pelo nome; a página e a pesquisa são mantidas no retorno da matriz.
-3. Na matriz, selecione o módulo e, se desejar, a funcionalidade nos dois seletores. “Todas” exibe a lista completa do filtro. A pesquisa localiza permissões em todos os módulos; limpar a pesquisa volta ao filtro anterior. Trocar filtros não salva nem descarta os valores do formulário. A lista tem rolagem própria e as ações permanecem fora dela.
+1. Abra **Funções e Permissões** no menu. Selecione **Rede → Unidade**. A tabela de funções aparece na mesma tela, com pesquisa, ordenação alfabética, número de permissões padrão e páginas de oito funções. Clique em **Configurar permissões** na linha da função desejada. Cada escolha atualiza a tela por uma consulta GET, sem salvar permissões. As unidades são limitadas ao vínculo administrativo e à rede; as funções vêm da tabela `roles` e são ativas, não excluídas e compatíveis com a unidade (globais, da rede ou da unidade). A função reservada `vitallis-admin` não é configurável. Funções novas aparecem automaticamente.
+2. Os três seletores continuam disponíveis na matriz. Trocar a rede limpa a unidade e a função; trocar a unidade limpa a função; escolher outra função carrega suas próprias permissões no modo **Nesta unidade**. Alterações não salvas continuam protegidas pelo aviso de saída do navegador. O botão **Voltar para funções** retorna à central integrada, mantendo a rede, a unidade, a página e a pesquisa. O seletor de função permanece somente na tela de configuração individual.
+3. Na matriz, selecione o módulo e, se desejar, a funcionalidade nos dois seletores. “Todas” exibe a lista completa do filtro; quando existe uma única funcionalidade, ela é selecionada automaticamente e o campo fica desabilitado. A pesquisa localiza permissões em todos os módulos; limpar a pesquisa volta ao filtro anterior. Trocar filtros não salva nem descarta os valores do formulário. A lista tem rolagem própria e as ações permanecem fora dela.
 4. Em **Nesta unidade**, Herdar remove a exceção; Permitir/Negar registra uma exceção explícita. O resultado apresentado é da função na unidade, não do usuário individual, nem de todas as regras técnicas do módulo. O salvamento é manual e confirmado no modal padrão Vitallis.
 5. **Padrão da função** é um modo separado e explicitamente identificado. Um padrão global pode afetar todas as unidades que herdam a função. Gestão local não altera padrão global; escopos de rede/unidade precisam corresponder ao vínculo ativo de administração, e permissões reservadas são preservadas.
 6. **Nova função** mantém os escopos original (global, rede, unidade), com validação de acesso no servidor e permissões iniciais organizadas pela mesma matriz.
@@ -30,6 +30,8 @@ Para acrescentar aba clínica, declare chave, título, permissões de consulta, 
 As opções clínicas planejadas continuam cadastradas e sinalizadas como planejadas; não se implementam fluxos clínicos ainda inexistentes nesta atualização. A ampliação da Jornada para outras unidades/redes permanece sinalizada como planejada, pois o serviço atual limita a consulta à unidade ativa. Funções de administração local mantêm a lista anterior de prefixos editáveis, sem ampliar permissões administrativas.
 
 ## Implantação
+
+A reorganização dos seletores não exige novas migrations nem seeders e não modifica os dados existentes. Execute os testes da Central e limpe o cache das views. Os comandos abaixo são necessários apenas para instalações que ainda não receberam a migration e o catálogo funcional anteriores.
 
 Execute os testes isolados antes do banco local. Depois:
 ```powershell

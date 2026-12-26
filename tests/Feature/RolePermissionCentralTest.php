@@ -82,6 +82,96 @@ final class RolePermissionCentralTest extends TestCase
         $this->assertArrayHasKey('new_module',$data['groups']);
         $this->expectRoleHttpStatus(403,fn()=>(new Controller)->listing($this->req($u,'GET',['unit_id'=>1,'network_id'=>2])));
     }
+    public function test_context_page_integrates_role_table_search_pagination_and_return():void
+    {
+        $u=$this->actor(1);$controller=new Controller;
+        foreach(range(10,22) as $i)DB::table('roles')->insert(['id'=>$i,'slug'=>'table-role-'.$i,'name'=>sprintf('Perfil %02d',$i-9),'scope_type'=>'global','active'=>1]);
+        $initial=$controller->index($this->req($u,'GET',[]))->getData();
+        $this->assertNull($initial['roles']);
+        $network=$controller->index($this->req($u,'GET',['network_id'=>1]))->getData();
+        $this->assertNull($network['roles']);
+        $context=['network_id'=>1,'unit_id'=>1];
+        $view=$controller->index($this->req($u,'GET',$context+['q'=>'perfil','page'=>2]));
+        $this->assertSame('roles.index',$view->getName());
+        $data=$view->getData();$roles=$data['roles'];
+        $this->assertSame(13,$roles->total());
+        $this->assertSame(2,$roles->currentPage());
+        $this->assertSame(5,$roles->count());
+        $this->assertSame('Perfil 09',$roles->first()->name);
+        $this->assertSame(route('roles.index'),$roles->path());
+        $this->assertStringContainsString('q=perfil',$roles->url(1));
+        $this->assertStringContainsString('network_id=1',$roles->url(1));
+        $this->assertStringContainsString('unit_id=1',$roles->url(1));
+        $this->assertStringContainsString('page=1',$roles->url(1));
+        $selectors=view('roles._context-selector',$data+['showRoleSelector'=>false])->render();
+        $this->assertStringNotContainsString('name="role_id"',$selectors);
+        $table=view('roles.list',$data)->render();
+        $this->assertStringContainsString('Perfil 09',$table);
+        $this->assertStringNotContainsString('Perfil 01',$table);
+        $this->assertStringContainsString('Configurar permissões',$table);
+        $return=$controller->edit($this->req($u,'GET',$context+['q'=>'perfil','page'=>2]),$roles->first())->getData()['returnUrl'];
+        $this->assertSame(route('roles.index',$context+['q'=>'perfil','page'=>2]),$return);
+        $legacy=$controller->listing($this->req($u,'GET',$context+['q'=>'perfil','page'=>2]));
+        $this->assertSame('roles.index',$legacy->getName());
+        $this->assertSame(13,$legacy->getData()['roles']->total());
+        $empty=$controller->index($this->req($u,'GET',$context+['q'=>'Sem resultado']))->getData();
+        $this->assertSame(0,$empty['roles']->total());
+        $this->assertStringContainsString('Nenhuma função encontrada',view('roles.list',$empty)->render());
+        $this->assertSame(0,DB::table('role_permission_events')->count());
+        $this->assertSame(0,DB::table('unit_permission_overrides')->count());
+    }
+    public function test_direct_selector_lists_real_active_compatible_roles_and_never_saves_on_navigation():void
+    {
+        $u=$this->actor(1);
+        foreach([
+            [6,'other-unit','Outra unidade','unit',1,2,1,null],
+            [7,'other-network','Outra rede','network',2,null,1,null],
+            [8,'same-network','Função da rede','network',1,null,1,null],
+            [9,'inactive-role','Inativa','global',null,null,0,null],
+            [10,'deleted-role','Excluída','global',null,null,1,now()->toDateTimeString()],
+            [11,'newly-created','Z Nova função','unit',1,1,1,null],
+        ] as [$id,$slug,$name,$scope,$network,$unit,$active,$deleted])
+            DB::table('roles')->insert(['id'=>$id,'slug'=>$slug,'name'=>$name,'scope_type'=>$scope,'network_id'=>$network,'unit_id'=>$unit,'active'=>$active,'deleted_at'=>$deleted]);
+        $controller=new Controller;
+        $initial=$controller->index($this->req($u,'GET',[]))->getData();
+        $this->assertNull($initial['unit']);
+        $this->assertTrue($initial['roleChoices']->isEmpty());
+        $network=$controller->index($this->req($u,'GET',['network_id'=>1]))->getData();
+        $this->assertSame(1,$network['networkId']);
+        $this->assertTrue($network['roleChoices']->isEmpty());
+        $context=['network_id'=>1,'unit_id'=>1];
+        $selected=$controller->index($this->req($u,'GET',$context))->getData();
+        $this->assertEqualsCanonicalizing([2,3,4,5,8,11],$selected['roleChoices']->pluck('id')->map(fn($id)=>(int)$id)->all());
+        $this->assertSame('Z Nova função',$selected['roleChoices']->last()->name);
+        $html=view('roles._context-selector',$selected)->render();
+        $this->assertStringContainsString('Z Nova função · Unidade',$html);
+        $this->assertStringNotContainsString('Outra unidade · Unidade',$html);
+        $this->assertStringNotContainsString('Outra rede · Rede',$html);
+        $this->assertStringNotContainsString('Inativa · Global',$html);
+        $this->assertStringNotContainsString('Excluída · Global',$html);
+        $response=$controller->index($this->req($u,'GET',$context+['role_id'=>11]));
+        $this->assertSame(route('roles.edit',['role'=>11]+$context),$response->getTargetUrl());
+        $edit=$this->renderData($u,11,1);
+        $this->assertEqualsCanonicalizing($selected['roleChoices']->pluck('id')->all(),$edit['roleChoices']->pluck('id')->all());
+        foreach([1,6,7,9,10,9999] as $invalid){
+            $this->expectRoleHttpStatus(403,fn()=>$controller->index($this->req($u,'GET',$context+['role_id'=>$invalid])));
+        }
+        $this->assertSame(0,DB::table('role_permission_events')->count());
+        $this->assertSame(0,DB::table('unit_permission_overrides')->count());
+    }
+    public function test_direct_selector_rejects_contexts_outside_active_administration_link():void
+    {
+        $u=$this->actor(3,1,1,1);$controller=new Controller;
+        $data=$controller->index($this->req($u,'GET',['network_id'=>1,'unit_id'=>1]))->getData();
+        $this->assertSame([1],$data['units']->pluck('id')->map(fn($id)=>(int)$id)->all());
+        $this->assertSame([1],$data['networks']->pluck('id')->map(fn($id)=>(int)$id)->all());
+        $this->expectRoleHttpStatus(403,fn()=>$controller->index($this->req($u,'GET',['network_id'=>2])));
+        $this->expectRoleHttpStatus(403,fn()=>$controller->index($this->req($u,'GET',['network_id'=>1,'unit_id'=>2,'role_id'=>4])));
+        $this->expectRoleHttpStatus(403,fn()=>$controller->index($this->req($u,'GET',['network_id'=>2,'unit_id'=>1,'role_id'=>4])));
+        $response=$controller->index($this->req($u,'GET',['network_id'=>1,'unit_id'=>1,'role_id'=>4]));
+        $this->assertSame(route('roles.edit',['role'=>4,'network_id'=>1,'unit_id'=>1]),$response->getTargetUrl());
+        $this->assertSame(0,DB::table('role_permission_events')->count());
+    }
     public function test_unit_changes_preserve_other_unit_and_default_and_reject_stale():void
     {
         $u=$this->actor(1);$id=$this->perm('medical_records.view');

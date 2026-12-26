@@ -56,6 +56,7 @@ final class PharmacyMedicationTest extends TestCase
         (require database_path('migrations/2026_12_24_190000_create_catalog_reference_tables.php'))->up();
         (new \Database\Seeders\PharmacyCatalogPermissionSeeder)->run();
         (require database_path('migrations/2026_12_24_200000_create_pharmacy_medication_tables.php'))->up();
+        (require database_path('migrations/2026_12_26_180000_add_medication_revision_to_pharmacy_medications.php'))->up();
     }
     private function actor(string $role, int $id=10, ?int $unit=null,int $network=1): User
     {
@@ -121,6 +122,8 @@ final class PharmacyMedicationTest extends TestCase
         Med::save($a,$id,1,'composicao',['items'=>[['reference_id'=>$ingredient,'amount'=>1,'measure_id'=>$measure],['reference_id'=>$second,'amount'=>2,'measure_id'=>$measure]]]);
         $this->assertCount(2,Med::details($a,Med::get($a,$id))['composicao']['items']);
         $this->assertSame(2,(int)Med::get($a,$id)->version);
+        $this->assertFalse(Med::save($a,$id,2,'composicao',['items'=>[['reference_id'=>$second,'amount'=>'2.000000','measure_id'=>$measure],['reference_id'=>$ingredient,'amount'=>'1.000','measure_id'=>$measure]]]));
+        $this->assertSame(2,(int)Med::get($a,$id)->version);
         $this->fails(409,fn()=>Med::save($a,$id,1,'identificacao',['name'=>'QA','code'=>'QA-1']));
         Med::transition($a,$id,2,'submitted');
         $this->fails(403,fn()=>Med::transition($a,$id,3,'active'));
@@ -135,11 +138,36 @@ final class PharmacyMedicationTest extends TestCase
         Med::save($p,$id,4,'configuracoes',$flags);
         Med::transition($p,$id,5,'active');
         $this->assertSame('active',Med::get($p,$id)->status);
-        $this->fails(403,fn()=>Med::save($p,$id,6,'identificacao',['name'=>'QA','code'=>'QA-1']));
         $this->assertSame(6,DB::table('pharmacy_medication_events')->where('medication_id',$id)->count());
-        $this->invalid(fn()=>Med::transition($p,$id,6,'draft'));
-        Med::transition($p,$id,6,'draft','Revisão QA');
-        $this->assertNull(Med::get($p,$id)->validated_by);
+        $this->fails(422,fn()=>Med::transition($p,$id,6,'draft','Revisão QA'));
+        $this->assertNotNull(Med::get($p,$id)->validated_by);
+        Med::save($p,$id,6,'fiscal',['notes'=>'Nota administrativa']);
+        $this->assertSame('active',Med::get($p,$id)->status);
+        $this->assertNull(Med::get($p,$id)->revision_status);
+        $this->assertSame('Nota administrativa',Med::details($p,Med::get($p,$id))['fiscal']['notes']);
+        Med::save($p,$id,7,'configuracoes',array_replace($flags,['lot_control'=>1]));
+        $live=Med::get($p,$id);
+        $this->assertSame('active',$live->status);
+        $this->assertSame('draft',$live->revision_status);
+        $this->assertFalse(Med::save($p,$id,8,'configuracoes',array_replace($flags,['lot_control'=>1])));
+        $this->assertSame(8,(int)Med::get($p,$id)->version);
+        $this->assertFalse(Med::decode($live->configuration)['lot_control']);
+        $this->assertTrue(Med::editorDetails($p,$live)['configuracoes']['lot_control']);
+        $this->assertSame(11,(int)$live->validated_by);
+        Med::transition($p,$id,8,'submitted');
+        $this->assertSame([$id],\App\Services\PharmacyApprovalQueue::medications($p,'pending')->pluck('id')->all());
+        $this->assertSame('active',Med::get($p,$id)->status);
+        Med::transition($p,$id,9,'draft','Corrigir QA');
+        $this->assertSame([$id],\App\Services\PharmacyApprovalQueue::medications($p,'returned')->pluck('id')->all());
+        Med::transition($p,$id,10,'submitted');
+        DB::table('professional_registrations')->where('user_id',11)->update(['active'=>0]);
+        $this->fails(403,fn()=>Med::transition($p,$id,11,'active'));
+        $this->assertSame('submitted',Med::get($p,$id)->revision_status);
+        DB::table('professional_registrations')->where('user_id',11)->update(['active'=>1]);
+        Med::transition($p,$id,11,'active');
+        $this->assertNull(Med::get($p,$id)->revision_status);
+        $this->assertTrue(Med::decode(Med::get($p,$id)->configuration)['lot_control']);
+        $this->assertSame('active',Med::get($p,$id)->status);
         $other=$this->actor('pharmacy-pharmacist',12,3,2);$this->select($other,'pharmacy-pharmacist',3);
         $this->assertSame(0,Med::listing($other)->total());
         $this->fails(404,fn()=>Med::get($other,$id));
@@ -156,6 +184,7 @@ final class PharmacyMedicationTest extends TestCase
         $this->fails(403,fn()=>Med::stock($p,$id,0,'approve',$v));
         $this->invalid(fn()=>Med::stock($p,$id,0,'propose',array_replace($v,['reorder'=>9])));
         Med::stock($p,$id,0,'propose',$v);
+        $this->assertFalse(Med::stock($p,$id,1,'propose',$v));
         $stock=DB::table('pharmacy_medication_unit_parameters')->first();
         $this->assertNull($stock->approved);
         $this->assertNotNull($stock->proposal);
@@ -253,7 +282,7 @@ final class PharmacyMedicationTest extends TestCase
         $r=Med::get($p,$id);$this->assertSame('active',$r->status);$this->assertSame(10,(int)$r->validated_by);
         $this->assertNotNull(DB::table('pharmacy_medication_unit_parameters')->value('proposal'));
         $this->assertNull(DB::table('pharmacy_medication_unit_parameters')->value('approved'));
-        $this->fails(403,fn()=>Med::saveTogether($p,$id,(int)$r->version,1,$key,'save',['identificacao'=>$identity],['identificacao'=>1]));
+        $this->invalid(fn()=>Med::saveTogether($p,$id,(int)$r->version,1,$key,'save',['identificacao'=>$identity],['identificacao'=>1]));
         $other=$this->actor('pharmacy-pharmacist',12,3,2);$this->select($other,'pharmacy-pharmacist',3);
         $this->fails(404,fn()=>Med::saveTogether($other,$id,(int)$r->version,0,Med::contextKey(WorkContext::current($other)),'save',[],[]));
         $this->assertSame(4,Med::listing($other,'','',4)->perPage());
@@ -339,5 +368,22 @@ final class PharmacyMedicationTest extends TestCase
         $this->assertArrayNotHasKey('seguranca',Med::details($p,Med::get($p,$id)));
         $this->assertFalse(Med::canValidate($p));
         $this->assertSame(1,DB::table('pharmacy_medication_events')->count());
+    }
+
+    public function test_unchanged_medication_does_not_increment_version_or_create_event():void{
+        $p=$this->actor('pharmacy-pharmacist',10);$this->select($p,'pharmacy-pharmacist');
+        $id=Med::create($p,['name'=>'Produto QA','code'=>'SEM-MUDANCA']);
+        $events=DB::table('pharmacy_medication_events')->where('medication_id',$id)->count();
+        $this->assertFalse(Med::save($p,$id,1,'identificacao',['name'=>'Produto QA','code'=>'SEM-MUDANCA']));
+        $this->assertSame(1,(int)Med::get($p,$id)->version);
+        $this->assertSame($events,DB::table('pharmacy_medication_events')->where('medication_id',$id)->count());
+        $this->invalid(fn()=>Med::saveTogether($p,$id,1,0,Med::contextKey(WorkContext::current($p)),'save',[],[]));
+        $this->assertTrue(Med::save($p,$id,1,'identificacao',['name'=>'Produto QA revisado','code'=>'SEM-MUDANCA']));
+        Med::transition($p,$id,2,'submitted');
+        $review=\App\Services\PharmacyMedicationChanges::review($p,$id);
+        $this->assertFalse($review['revision']);
+        $name=collect($review['sections']['identificacao'])->firstWhere('field','name');
+        $this->assertSame('Produto QA revisado',$name['after']);
+        $this->assertNull($name['before']);
     }
 }
