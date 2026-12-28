@@ -87,7 +87,36 @@
  open.addEventListener('click',e=>{e.preventDefault();show()});
  dialog.querySelectorAll('button[type=button]').forEach(b=>b.onclick=()=>dialog.close());
  dialog.onclose=()=> (document.querySelector('#vit-profile summary')||open).focus();
- dialog.querySelector('form').onsubmit=()=>{save.disabled=true;save.textContent='Aplicando…'};
- if(!document.getElementById('vit-profile'))show();
+ const contextForm=dialog.querySelector('form');
+ let navigationApproved=false;
+ const originalText=save.textContent;
+ contextForm.addEventListener('submit',event=>{
+   if(event.defaultPrevented)return;
+   if(!navigationApproved&&window.VitallisPendingNavigation&&window.VitallisConfirmNavigation){
+     const state=window.VitallisPendingNavigation();
+     if(state.saving){
+       event.preventDefault();
+       dialog.querySelector('#vc-hint').textContent='Aguarde a gravação terminar antes de alterar o contexto.';
+       return;
+     }
+     if(state.dirty){
+       event.preventDefault();
+       window.VitallisConfirmNavigation(()=>{
+         navigationApproved=true;
+         contextForm.requestSubmit(save);
+       },save);
+       return;
+     }
+   }
+   save.disabled=true;save.textContent='Aplicando…';
+ });
+ window.addEventListener('pageshow',()=>{
+   navigationApproved=false;
+   save.textContent=originalText;
+   if(dialog.open)render(inputs.length,false);
+ });
+
 })();
 </script>
+
+@include('partials.vitallis-confirmacao')

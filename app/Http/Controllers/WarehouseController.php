@@ -83,6 +83,7 @@ class WarehouseController extends Controller
         }
 
         $items = WarehouseItem::query()
+            ->when(\Illuminate\Support\Facades\Schema::hasTable('pharmacy_warehouse_links'),fn($q)=>$q->whereNotIn('id',DB::table('pharmacy_warehouse_links')->select('warehouse_item_id')))
             ->where('active', true)
             ->orderBy('name')
             ->get();
@@ -255,6 +256,11 @@ class WarehouseController extends Controller
         }
 
         DB::transaction(function () use ($request, $unit, $item, $data, $type) {
+            if (\Illuminate\Support\Facades\Schema::hasTable('pharmacy_warehouse_links')) {
+                \App\Services\PharmacyOperations::mutex();
+                if(DB::table('pharmacy_warehouse_links')->where('warehouse_item_id',$item->id)->exists())
+                    throw ValidationException::withMessages(['warehouse_item_id'=>'Item controlado pela Farmácia. Utilize a movimentação por lote.']);
+            }
             $stock = WarehouseStock::firstOrCreate(
                 [
                     'unit_id' => $unit->id,

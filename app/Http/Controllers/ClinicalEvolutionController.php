@@ -19,7 +19,7 @@ class ClinicalEvolutionController extends Controller
         $user = $request->user();
         $kind = $request->input('evolution_type');
         abort_unless(in_array($kind,['medical','nursing'],true)
-            && $user->hasPermission('medical_records.evolutions.'.$kind),403);
+            && \App\Services\ClinicalEvolutionWorkflow::activeType($user) === $kind,403);
 
         if (! $user->hasPermission('medical_records.create')) {
             abort(403, 'Sem permissão para registrar evolução clínica.');

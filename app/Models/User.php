@@ -164,6 +164,11 @@ class User extends Authenticatable
         /*
          * Administrador global possui acesso irrestrito.
          */
+        // Farmácia: até o administrador precisa de uma unidade ativa com o módulo habilitado.
+        if (str_starts_with($permissionSlug, 'pharmacy.')
+            && !\App\Services\PharmacyAccess::contextAllows($this, $permissionSlug, $networkId, $unitId)) {
+            return false;
+        }
         if ($this->isVitallisAdmin()) {
             return true;
         }

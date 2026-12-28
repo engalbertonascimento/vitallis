@@ -1,10 +1,30 @@
+@php
+    // vt-recepcao-ficha-v1
+    $vtListUser = auth()->user();
+    $vtListContext = $vtListUser ? \App\Services\WorkContext::current($vtListUser) : null;
+    $vtListIds = [];
+    if ($vtListContext && $vtListContext->network_id && $vtListContext->unit_id
+        && $vtListUser->active && $vtListUser->hasPermission('patients.view')
+        && $vtListUser->hasPermission('patients.registration.view')
+        && !$vtListUser->hasPermission('medical_records.view')) {
+        $vtListIds = \Illuminate\Support\Facades\DB::table('patient_network')
+            ->where('network_id', $vtListContext->network_id)->where('active',true)
+            ->whereIn('patient_id',collect($rows->items())->pluck('patient_id')->unique()->values()->all())
+            ->pluck('patient_id')->map(fn($id)=>(int)$id)->all();
+    }
+    $vtListCanRegistration = fn($a) => $a->patient && $vtListContext
+                            && (int)$a->network_id === (int)$vtListContext->network_id
+                            && (int)$a->unit_id === (int)$vtListContext->unit_id
+                            && in_array((int)$a->patient_id,$vtListIds,true);
+    $vtListHasActions = collect($rows->items())->contains(fn($a) => !empty($actions[$a->id]) || ($s['record'] && $a->patient) || $vtListCanRegistration($a));
+@endphp
 <div id="va-board" data-size="{{ $rows->perPage() }}" data-page="{{ $rows->currentPage() }}" data-total="{{ $rows->total() }}" data-scope="{{ $s['actor']->id }}-{{ $s['global'] ? 'global' : $s['units']->keys()->first() }}-{{ (int)$s['mine'] }}">
     <div class="va-paper">
         <div class="va-wrap">
             <table>
                 <thead><tr>
                     <th>Paciente</th><th>Horário</th><th>Chegada</th><th>Espera</th>
-                    <th>Profissional / Especialidade</th><th>Unidade / Local</th><th>Situação</th><th>Ações</th>
+                    <th>Profissional / Especialidade</th><th>Unidade / Local</th><th>Situação</th>@if($vtListHasActions)<th>Ações</th>@endif
                 </tr></thead>
                 <tbody>
                 @forelse($rows as $a)
@@ -12,12 +32,16 @@
                         $name=$a->patient?->social_name ?: ($a->patient?->name ?? 'Paciente indisponível');
                         $un=$s['units']->get($a->unit_id);
                         $read=$s['record'] && $a->patient;
+                        $vtListRegistration = $vtListCanRegistration($a);
+                        $read = $read || $vtListRegistration;
+                        $vtListUrl = $read ? route('patients.show', $vtListRegistration
+                            ? ['patient'=>$a->patient,'tab'=>'registration'] : $a->patient) : null;
                         $wait=$a->status==='waiting' && $a->checked_in_at ? max(0,(int) $a->checked_in_at->diffInMinutes(now(),false)) : null;
                     @endphp
                     <tr>
                         <td>
                             @if($read)
-                                <a class="va-link" title="{{ $name }}" href="{{ route('patients.show',$a->patient) }}">{{ $name }}</a>
+                                <a class="va-link" title="{{ $name }}" href="{{ $vtListUrl }}">{{ $name }}</a>
                             @else
                                 <strong title="{{ $name }}">{{ $name }}</strong>
                             @endif
@@ -32,11 +56,12 @@
                             <span class="va-label" data-state="{{ $a->status }}">{{ $labels[$a->status]??$a->status }}</span>
                             @if($pending[$a->id])<small title="A unidade exige uma avaliação de enfermagem vinculada a este agendamento.">Sem triagem vinculada</small>@endif
                         </td>
+                        @if($vtListHasActions)
                         <td>
                             @if($actions[$a->id] || $read)
                                 <button type="button" class="va-toggle" popovertarget="va-a-{{ $a->id }}" aria-label="Ações de {{ $name }}">Ações ▾</button>
                                 <div popover="auto" class="va-menu" id="va-a-{{ $a->id }}">
-                                    @if($read)<a href="{{ route('patients.show',$a->patient) }}">Abrir prontuário</a>@endif
+                                    @if($vtListRegistration)<a href="{{ $vtListUrl }}">Abrir ficha cadastral</a>@elseif($read)<a href="{{ $vtListUrl }}">Abrir prontuário</a>@endif
                                     @foreach($actions[$a->id] as $op=>$text)
                                         @php
                                             $explanation = match ($op) {
@@ -69,9 +94,10 @@
                                 —
                             @endif
                         </td>
+                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="8">Nenhum atendimento para esta data e estes filtros.</td></tr>
+                    <tr><td colspan="{{ $vtListHasActions ? 8 : 7 }}">Nenhum atendimento para esta data e estes filtros.</td></tr>
                 @endforelse
                 </tbody>
             </table>

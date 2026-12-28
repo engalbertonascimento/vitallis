@@ -29,256 +29,83 @@
         'assessment' => 'Avaliação clínica',
         'plan' => 'Conduta',
     ];
-@endphp
-
-<div
-    id="vitallis-anamnesis"
-    class="w-full min-w-0 max-w-full space-y-5 overflow-x-hidden p-3 sm:p-5"
->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-            <h2 class="text-lg font-semibold text-slate-900">
-                Anamnese
-            </h2>
-
-            <p class="text-sm text-slate-500">
-                Registros clínicos da unidade atual.
-            </p>
-        </div>
-
-        @if($canCreate)
-            <button
-                type="button"
-                id="anamnesis-create"
-                class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white"
-            >
-                Criar Anamnese
-            </button>
-        @endif
-    </div>
-
-    @if($errors->any())
-        <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {{ $errors->first() }}
-        </div>
-    @endif
-
-    @if($canCreate)
-        <section
-            id="anamnesis-editor"
-            class="{{ $errors->any() ? '' : 'hidden' }} w-full min-w-0 rounded-xl border border-emerald-200 bg-white p-3 sm:p-5"
-        >
-            <div class="mb-4">
-                <h3 class="font-semibold text-slate-900">
-                    Ficha de Anamnese
-                </h3>
-
-                <p class="mt-1 text-xs text-slate-500">
-                    Atendimento #{{ $currentEncounter->id }}
-                    • {{ $currentEncounter->unit?->name }}
-                    • {{ $currentEncounter->professional?->name }}
-                </p>
-            </div>
-
-            <form
-                method="POST"
-                action="{{ route('medical-anamnesis.update', $currentEncounter) }}"
-                id="anamnesis-form"
-                class="w-full min-w-0"
-            >
-                @csrf
-                @method('PUT')
-
-                <div class="mb-4 flex flex-wrap gap-2" id="anamnesis-steps">
-                    @foreach($fields as $field => $label)
-                        <button
-                            type="button"
-                            data-step-button="{{ $loop->index }}"
-                            class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600"
-                        >
-                            {{ $loop->iteration }}. {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-
-                <div class="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
-                    @foreach($fields as $field => $label)
-                        <div
-                            data-anamnesis-step="{{ $loop->index }}"
-                            class="{{ $loop->first ? '' : 'hidden' }} min-w-0"
-                        >
-                            <label
-                                for="anamnesis-{{ $field }}"
-                                class="mb-2 block text-sm font-semibold text-slate-800"
-                            >
-                                {{ $label }}
-                            </label>
-
-                            <textarea
-                                id="anamnesis-{{ $field }}"
-                                name="{{ $field }}"
-                                rows="5"
-                                maxlength="{{ $field === 'chief_complaint' ? 10000 : 30000 }}"
-                                class="block w-full min-w-0 max-w-full resize-y rounded-lg border border-slate-300 bg-white p-3 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                            >{{ old($field, $currentEncounter->{$field}) }}</textarea>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <span
-                        id="anamnesis-progress"
-                        class="text-xs font-medium text-slate-500"
-                        aria-live="polite"
-                    >
-                        Etapa 1 de {{ count($fields) }}
-                    </span>
-
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            id="anamnesis-prev"
-                            class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700"
-                        >
-                            Anterior
-                        </button>
-
-                        <button
-                            type="button"
-                            id="anamnesis-next"
-                            class="rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white"
-                        >
-                            Próximo
-                        </button>
-
-                        <button
-                            type="submit"
-                            class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white"
-                        >
-                            Salvar Anamnese
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </section>
-    @elseif(! $currentEncounter)
-        <div class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
-            Inicie um atendimento pela Agenda para criar uma anamnese.
-        </div>
-    @else
-        <div class="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">
-            Seu usuário não possui autorização para registrar esta anamnese.
-        </div>
-    @endif
-
-    <section class="border-t border-slate-200 pt-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="font-semibold text-slate-900">
-                Histórico de Anamneses
-            </h3>
-
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
-                {{ $history->count() }} registros
-            </span>
-        </div>
-
-        @forelse($history as $encounter)
-            <details class="mt-3 min-w-0 overflow-hidden rounded-lg border border-slate-200">
-                <summary class="cursor-pointer p-4 text-sm font-semibold text-slate-800">
-                    {{ $encounter->started_at?->format('d/m/Y H:i') }}
-                    • {{ $encounter->unit?->name }}
-                    • {{ $encounter->professional?->name }}
-                </summary>
-
-                <div class="space-y-4 border-t border-slate-200 p-4">
-                    @foreach($fields as $field => $label)
-                        <div class="min-w-0">
-                            <h4 class="text-xs font-bold uppercase text-slate-500">
-                                {{ $label }}
-                            </h4>
-
-                            <p class="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">
-                                {{ $encounter->{$field} ?: 'Não informado.' }}
-                            </p>
-                        </div>
-                    @endforeach
-                </div>
-            </details>
-        @empty
-            <p class="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-                Nenhuma anamnese anterior registrada nesta unidade.
-            </p>
-        @endforelse
-    </section>
-</div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const root = document.getElementById('vitallis-anamnesis');
-    if (!root) return;
-
-    const editor = root.querySelector('#anamnesis-editor');
-    const create = root.querySelector('#anamnesis-create');
-
-    if (!editor || !create) return;
-
-    const steps = Array.from(
-        root.querySelectorAll('[data-anamnesis-step]')
-    );
-
-    const buttons = Array.from(
-        root.querySelectorAll('[data-step-button]')
-    );
-
-    const prev = root.querySelector('#anamnesis-prev');
-    const next = root.querySelector('#anamnesis-next');
-    const progress = root.querySelector('#anamnesis-progress');
-
-    let current = 0;
-
-    function showStep(index) {
-        current = Math.max(0, Math.min(index, steps.length - 1));
-
-        steps.forEach((step, i) => {
-            step.classList.toggle('hidden', i !== current);
-        });
-
-        buttons.forEach((button, i) => {
-            button.classList.toggle('bg-emerald-700', i === current);
-            button.classList.toggle('text-white', i === current);
-            button.classList.toggle('border-emerald-700', i === current);
-        });
-
-        prev.disabled = current === 0;
-        next.disabled = current === steps.length - 1;
-
-        prev.classList.toggle('opacity-40', prev.disabled);
-        next.classList.toggle('opacity-40', next.disabled);
-
-        progress.textContent =
-            `Etapa ${current + 1} de ${steps.length}`;
+    $intake = null;
+    if ($canNursing && $context && $currentEncounter && $currentEncounter->appointment_id) {
+        $intake = \App\Models\NursingAssessment::query()->where('patient_id', $patient->id)
+            ->where('network_id', $context->network_id)->where('unit_id', $context->unit_id)
+            ->where('appointment_id', $currentEncounter->appointment_id)->latest('created_at')->orderByDesc('id')->first();
     }
-
-    create.addEventListener('click', function () {
-        editor.classList.remove('hidden');
-        showStep(0);
-        editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
-
-    prev.addEventListener('click', function () {
-        showStep(current - 1);
-    });
-
-    next.addEventListener('click', function () {
-        showStep(current + 1);
-    });
-
-    buttons.forEach((button, index) => {
-        button.addEventListener('click', function () {
-            showStep(index);
-        });
-    });
-
-    showStep(0);
-});
+@endphp
+<style>
+#vr #vitallis-anamnesis{padding:10px;font-size:13px;line-height:1.4}
+#vr .an-layout{display:grid;grid-template-columns:minmax(180px,22%) minmax(0,1fr);gap:10px}
+#vr .an-card{border:1px solid #dce5e7;border-radius:8px;padding:10px;min-width:0}
+#vr .an-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#vr .an-fields label{display:block;font-weight:600;margin-bottom:3px}
+#vr .an-fields textarea{width:100%;box-sizing:border-box;min-height:64px;height:76px;resize:vertical;border:1px solid #cbd5e1;border-radius:6px;padding:6px;font:inherit}
+#vr .an-fields>div:first-child{grid-column:1/-1}
+#vr .an-fields>div:first-child textarea{height:52px;min-height:52px}
+#vr .an-list{max-height:340px;overflow:auto;display:grid;gap:5px}
+#vr .an-list button{display:block;text-align:left;width:100%;padding:7px;border:1px solid #dce5e7;border-radius:6px;background:white;cursor:pointer}
+#vr .an-list button[aria-pressed=true]{background:#ecfdf5;border-color:#059669}
+#vr .an-save{background:#047857;color:white;padding:7px 14px;border-radius:6px;font-weight:600}
+#vr .an-meta{color:#536878;font-size:12px;margin:4px 0 8px}
+#vr .an-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0 8px}
+#vr .an-ref{margin-bottom:8px;background:#f7fafb}
+#vr .an-ref summary{cursor:pointer;font-weight:600;color:#065f46}
+#vr .an-panel[hidden]{display:none!important}
+@media(max-width:850px){#vr .an-layout{grid-template-columns:1fr}#vr .an-list{max-height:150px}}
+@media(max-width:600px){#vr .an-fields{grid-template-columns:1fr}}
+</style>
+<div id="vitallis-anamnesis">
+ <div class="an-layout">
+  <aside class="an-card">
+   <b>Anamneses</b><p class="an-meta">{{ $history->count() }} registros anteriores</p>
+   <div class="an-list">
+    <button type="button" data-an-target="an-current" aria-pressed="true">Atendimento atual</button>
+    @foreach($history as $encounter)
+     <button type="button" data-an-target="an-history-{{ $encounter->id }}" aria-pressed="false">{{ $encounter->started_at?->format('d/m/Y H:i') }}<br><span class="an-meta">{{ $encounter->professional?->name }}</span></button>
+    @endforeach
+   </div>
+  </aside>
+  <main class="an-card">
+   <section id="an-current" class="an-panel">
+    <b>Anamnese do atendimento atual</b>
+    @if($currentEncounter)<p class="an-meta">#{{ $currentEncounter->id }} · {{ $currentEncounter->professional?->name }} · {{ $currentEncounter->unit?->name }}</p>@endif
+    @if($errors->any())<p role="alert" style="color:#a52936">{{ $errors->first() }}</p>@endif
+    @if($intake)
+     <details class="an-card an-ref"><summary>Acolhimento deste atendimento · {{ $intake->created_at?->format('d/m/Y H:i') }}</summary>
+      @foreach(['chief_complaint'=>'Queixa informada','symptom_duration'=>'Duração dos sintomas','medical_history'=>'Histórico informado','lifestyle'=>'Hábitos de vida'] as $key=>$label)
+       <b>{{ $label }}</b><p class="an-text">{{ $intake->{$key} ?? 'Não informado' }}</p>
+      @endforeach
+     </details>
+    @endif
+    @if($canCreate)
+     <form method="POST" action="{{ route('medical-anamnesis.update', $currentEncounter) }}">
+      @csrf @method('PUT')
+      <div class="an-fields">
+       @foreach($fields as $field=>$label)
+        <div><label for="anamnesis-{{ $field }}">{{ $label }}</label><textarea id="anamnesis-{{ $field }}" name="{{ $field }}" maxlength="{{ $field === 'chief_complaint' ? 10000 : 30000 }}">{{ old($field, $currentEncounter->{$field}) }}</textarea></div>
+       @endforeach
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="an-save" type="submit">Salvar Anamnese</button></div>
+     </form>
+    @elseif($currentEncounter)
+     <p class="an-meta">Consulta somente leitura.</p>
+     @foreach($fields as $field=>$label)<b>{{ $label }}</b><p class="an-text">{{ $currentEncounter->{$field} ?: 'Não informado.' }}</p>@endforeach
+    @else
+     <p class="an-meta">Inicie um atendimento pela Agenda para registrar a anamnese.</p>
+    @endif
+   </section>
+   @foreach($history as $encounter)
+    <section id="an-history-{{ $encounter->id }}" class="an-panel" hidden>
+     <b>Anamnese anterior</b><p class="an-meta">{{ $encounter->started_at?->format('d/m/Y H:i') }} · {{ $encounter->professional?->name }} · {{ $encounter->unit?->name }}</p>
+     @foreach($fields as $field=>$label)<b>{{ $label }}</b><p class="an-text">{{ $encounter->{$field} ?: 'Não informado.' }}</p>@endforeach
+    </section>
+   @endforeach
+  </main>
+ </div>
+</div>
+<script>
+(()=>{const root=document.getElementById('vitallis-anamnesis');if(!root)return;const buttons=root.querySelectorAll('[data-an-target]');const panels=root.querySelectorAll('.an-panel');for(const b of buttons)b.addEventListener('click',()=>{for(const p of panels)p.hidden=p.id!==b.dataset.anTarget;for(const x of buttons)x.setAttribute('aria-pressed',String(x===b));});})();
 </script>

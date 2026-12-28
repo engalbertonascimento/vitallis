@@ -1,0 +1,5 @@
+# Duração e revisão da prescrição
+
+A duração é uma escolha explícita: períodos predefinidos, dose única, uso contínuo ou período personalizado com quantidade inteira e unidade (horas, dias, semanas ou meses). A quantidade máxima de 9999 é limite técnico e não uma recomendação clínica. Nenhuma opção é selecionada por padrão. A duração permanece textual no banco para preservar impressão e histórico; novos registros exigem duração válida no servidor. Prescrições antigas são exibidas exatamente como registradas. Ao copiar uma duração antiga incompatível, o valor aparece como referência e o profissional deve selecionar novamente.
+
+No histórico, a prescrição selecionada mostra todos os itens simultaneamente em tabela, com orientações específicas e gerais. No editor, o resumo expansível apresenta os itens em preenchimento; não registra ou valida a prescrição. As permissões e o isolamento por rede/unidade permanecem inalterados. Nenhuma migration, seed ou gravação de dados é executada pelo instalador.

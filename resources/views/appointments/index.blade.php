@@ -2,17 +2,18 @@
 
 @section('title', 'Agenda | Vitallis')
 @section('header', 'Agenda')
-@section('subtitle', 'Agenda de atendimentos da unidade atual')
+@section('subtitle', 'Agenda de atendimentos por unidade')
 
 @section('content')
 
 @php
-    $canCreateAppointment = $user->hasPermission('appointments.create');
+    $globalConsultation = $globalConsultation ?? false;
+    $canCreateAppointment = !$globalConsultation && $user->hasPermission('appointments.create');
 
     $canManageSchedules =
-        $user->hasPermission('schedules.create')
+        !$globalConsultation && ($user->hasPermission('schedules.create')
         || $user->hasPermission('schedules.update')
-        || $user->hasPermission('schedules.block');
+        || $user->hasPermission('schedules.block'));
 
     $previousDate = $date->copy()->subDay()->format('Y-m-d');
     $nextDate = $date->copy()->addDay()->format('Y-m-d');
@@ -22,6 +23,7 @@
         'specialty_id',
         'status',
     ]);
+    if ($globalConsultation && $context) $baseFilters += ['network_id'=>$context->network_id,'unit_id'=>$context->unit_id];
 @endphp
 
 <div class="space-y-6">
@@ -35,13 +37,13 @@
             </h1>
 
             <p class="mt-1 text-sm text-slate-500">
-                Visualize os horários e atendimentos disponíveis na unidade atual.
+                {{ $globalConsultation ? 'Consulte os horários e atendimentos da unidade selecionada.' : 'Visualize os horários e atendimentos disponíveis na unidade atual.' }}
             </p>
         </div>
 
         <div class="flex flex-wrap gap-3">
 
-            @if($user->hasPermission('schedules.view'))
+            @if(!$globalConsultation && $user->hasPermission('schedules.view'))
                 <a
                     href="{{ route('schedules.index') }}"
                     class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
@@ -63,6 +65,10 @@
 
     </div>
 
+    @if($globalConsultation)
+        @include('appointments._global-context')
+    @endif
+    @if($context)
     {{-- Navegação --}}
     <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
 
@@ -167,6 +173,11 @@
             action="{{ route('appointments.index') }}"
             id="agendaFilters"
         >
+
+            @if($globalConsultation)
+                <input type="hidden" name="network_id" value="{{ $context->network_id }}">
+                <input type="hidden" name="unit_id" value="{{ $context->unit_id }}">
+            @endif
 
             <input
                 type="hidden"
@@ -527,7 +538,7 @@
 
                                             {{-- Check-in --}}
                                             @if(
-                                                $user->hasPermission('appointments.checkin')
+                                                !$globalConsultation && $user->hasPermission('appointments.checkin')
                                                 && in_array($appointment->status, ['scheduled', 'confirmed'])
                                             )
 
@@ -551,7 +562,7 @@
 
                                             {{-- Ausência --}}
                                             @if(
-                                                $user->hasPermission('appointments.no_show')
+                                                !$globalConsultation && $user->hasPermission('appointments.no_show')
                                                 && in_array($appointment->status, ['scheduled', 'confirmed'])
                                                 && now()->gte($appointment->starts_at)
                                             )
@@ -577,7 +588,7 @@
 
                                             {{-- Iniciar atendimento --}}
                                             @if(
-                                                $user->hasPermission('appointments.start')
+                                                !$globalConsultation && $user->hasPermission('appointments.start')
                                                 && $appointment->status === 'waiting'
                                             )
                                             
@@ -614,7 +625,7 @@
 
                                             {{-- Finalizar atendimento --}}
                                             @if(
-                                                $user->hasPermission('appointments.complete')
+                                                !$globalConsultation && $user->hasPermission('appointments.complete')
                                                 && $appointment->status === 'in_progress'
                                             )
 
@@ -639,7 +650,7 @@
                                             
                                             {{-- Confirmar agendamento --}}
                                             @if(
-                                                $user->hasPermission('appointments.confirm')
+                                                !$globalConsultation && $user->hasPermission('appointments.confirm')
                                                 && $appointment->status === 'scheduled'
                                             )
                                             
@@ -662,7 +673,7 @@
                                             
                                             {{-- Reagendar --}}
                                             @if(
-                                                $user->hasPermission('appointments.reschedule')
+                                                !$globalConsultation && $user->hasPermission('appointments.reschedule')
                                                 && in_array($appointment->status, ['scheduled', 'confirmed'])
                                             )
                                             
@@ -677,7 +688,7 @@
                                             
                                             {{-- Cancelar --}}
                                             @if(
-                                                $user->hasPermission('appointments.cancel')
+                                                !$globalConsultation && $user->hasPermission('appointments.cancel')
                                                 && in_array($appointment->status, ['scheduled', 'confirmed'])
                                             )
                                             
@@ -749,6 +760,7 @@
         @endif
 
     </section>
+    @endif
 
 </div>
 

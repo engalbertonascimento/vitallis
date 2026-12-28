@@ -34,10 +34,10 @@ class UserPasswordService
     }
 
     // Chamar dentro de transação, com o usuário bloqueado para atualização.
-    public function replace(User $user, string $password, bool $temporary): void
+    public function replace(User $user, string $password, bool $temporary, ?string $reuseMessage = null): void
     {
         if ($this->reused($user, $password)) {
-            throw ValidationException::withMessages(['password' => 'A senha não pode ser igual à atual nem às cinco anteriores.']);
+            throw ValidationException::withMessages(['password' => $reuseMessage ?? 'A senha não pode ser igual à atual nem às cinco anteriores.']);
         }
         if ($user->password) {
             $user->passwordHistories()->create(['password_hash' => $user->password, 'created_at' => now()]);

@@ -70,13 +70,13 @@
 
                 <div>
                     <label class="text-sm font-semibold">Orientações específicas</label>
-                    <textarea name="items[0][instructions]" rows="2"
+                    <textarea name="items[0][instructions]" rows="2" placeholder="Ex.: Informar preparo ou orientações específicas do exame."
                         class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"></textarea>
                 </div>
 
                 <div>
                     <label class="text-sm font-semibold">Justificativa clínica</label>
-                    <textarea name="clinical_justification" rows="2"
+                    <textarea name="clinical_justification" rows="2" placeholder="Ex.: Investigação de sintomas ou acompanhamento clínico."
                         class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"></textarea>
                 </div>
 
@@ -90,11 +90,10 @@
         </section>
     @endif
 
-    <section class="border-t border-slate-200 pt-5">
-        <h3 class="font-semibold text-slate-900">Histórico de Solicitações</h3>
+    <section id="exam-record-panel" aria-label="Solicitação selecionada">
 
         @forelse($requests as $examRequest)
-            <details class="mt-3 rounded-lg border border-slate-200">
+            <details class="rounded-lg border border-slate-200">
                 <summary class="cursor-pointer p-4 text-sm font-semibold">
                     {{ $examRequest->requested_at->format('d/m/Y H:i') }}
                     • {{ $examRequest->professional?->name }}
@@ -147,16 +146,31 @@
     </section>
 </div>
 
+<style>
+/* vitallis-exams-history-v1 */
+#exams-root #exam-record-panel[hidden],#exams-root #exam-editor[hidden]{display:none!important}
+#vr .va-shell #exam-record-panel details > summary{display:none}
+</style>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const root = document.getElementById('exams-root');
-    const button = root?.querySelector('#exam-create');
-    const editor = root?.querySelector('#exam-editor');
-
-    if (button && editor) {
-        button.addEventListener('click', function () {
-            editor.classList.toggle('hidden');
-        });
+    if (!root) return;
+    const button = root.querySelector('#exam-create');
+    const editor = root.querySelector('#exam-editor');
+    const panel = root.querySelector('#exam-record-panel');
+    const rail = root.closest('.va-shell')?.querySelector('.va-rail');
+    if (!button || !editor || !panel) return;
+    function mode(create) {
+        editor.classList.toggle('hidden', !create);
+        editor.hidden = !create;
+        panel.hidden = create;
+        button.textContent = create ? 'Voltar ao histórico' : 'Solicitar Exames';
     }
+    mode(false);
+    button.addEventListener('click', () => mode(editor.hidden));
+    rail?.addEventListener('click', e => {
+        if (e.target.closest('.va-list button')) mode(false);
+    });
+    rail?.querySelector('input')?.addEventListener('input', () => mode(false));
 });
 </script>

@@ -32,7 +32,7 @@ class UserContextController extends Controller
         });
         $request->session()->regenerate(true);
         WorkContext::activate($request,$row);
-        return redirect()->route($request->user()->hasPermission('dashboard.view')?'dashboard':'context.index')
+        return \App\Services\RoleHomePage::redirect($request->user())
             ->with('success','Contexto atualizado para '.$row->role_name.'.');
     }
 }

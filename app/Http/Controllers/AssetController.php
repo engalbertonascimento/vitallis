@@ -39,6 +39,7 @@ class AssetController extends Controller
 
     public function store(Request $request, Unit $unit): RedirectResponse
     {
+        $this->authorizeUnit($request, $unit, 'assets.view');
         $this->authorizeUnit($request, $unit, 'assets.create');
 
         $data = $request->validate([

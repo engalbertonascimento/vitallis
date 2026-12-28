@@ -29,7 +29,9 @@ WHERE a.active=1 AND a.user_id=? AND (
  AND (r.scope_type='global' OR (r.network_id=n.id AND
  (r.scope_type='network' OR (r.scope_type='unit' AND r.unit_id=u.id)))))
 )
-ORDER BY CASE WHEN r.slug='vitallis-admin' THEN 0 ELSE 1 END, r.name,n.name,u.name,s.name,a.id
+AND (r.slug NOT IN ('pharmacy-pharmacist','pharmacy-assistant','pharmacy-manager')
+ OR EXISTS (SELECT 1 FROM unit_settings ps WHERE ps.unit_id=u.id AND ps.has_pharmacy=1))
+ORDER BY CASE WHEN r.slug='vitallis-admin' THEN 0 ELSE 1 END, r.name,n.name,u.name,s.name,a.id,s.id
 SQL;
         $rows=[];
         foreach(DB::select($sql,[$id,$id]) as $row){
@@ -40,6 +42,44 @@ SQL;
             $rows[$key] ??= $row;
         }
         return array_values($rows);
+    }
+
+    /**
+     * Inicializa um contexto completo no login, sem abrir o seletor.
+     * A tabela existente guarda rede/unidade, não função/setor.
+     * Em caso de empate, mantém a ordem determinística de options().
+     */
+    public static function initializeLogin(Request $request,int $userId): ?object
+    {
+        $options=self::options($userId);
+        $request->attributes->set('work.options',$options);
+        $row=$options[0] ?? null;
+        $stored=DB::table('user_contexts')->where('user_id',$userId)->first();
+        if(!$row){
+            // Não mantenha referência persistida a um contexto que perdeu autorização.
+            if($stored) DB::table('user_contexts')->where('user_id',$userId)->delete();
+            return null;
+        }
+        if($row->slug!=='vitallis-admin'){
+            if($stored && $stored->network_id && $stored->unit_id){
+                foreach($options as $option){
+                    if($option->network_id===(int)$stored->network_id
+                        && $option->unit_id===(int)$stored->unit_id){
+                        $row=$option;
+                        break;
+                    }
+                }
+            }
+            DB::table('user_contexts')->updateOrInsert(['user_id'=>$userId],[
+                'network_id'=>$row->network_id ?: null,
+                'unit_id'=>$row->unit_id ?: null,
+                'selected_at'=>now(),
+                'updated_at'=>now(),
+                'created_at'=>$stored?->created_at ?? now(),
+            ]);
+        }
+        self::activate($request,$row);
+        return $row;
     }
 
     public static function key(object $row): string

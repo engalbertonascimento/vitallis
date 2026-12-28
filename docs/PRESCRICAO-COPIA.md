@@ -1,0 +1,10 @@
+# Vitallis — cópia de prescrições
+- Em Funções e Permissões > Prontuário > Prescrições, conceda Copiar prescrições anteriores (`prescriptions.copy`) à função/unidade desejada. Consulta e criação continuam necessárias; não há concessão automática.
+- O profissional responsável deve estar em atendimento em andamento. A origem precisa ser uma receita registrada do mesmo paciente, rede e unidade. No sistema atual `registered` é o estado de emissão e não há rascunho persistido nem assinatura eletrônica nesse fluxo.
+- Copiar última prescrição ou Copiar prescrição no histórico abre formulário não registrado. É possível revisar e editar. Confirmação de revisão obrigatória na interface e no servidor.
+- Se um item integrado não estiver disponível ou sua apresentação, unidade, via/frequência tiver mudado, a cópia é bloqueada. Não converte para receita externa automaticamente. Itens externos permanecem externos.
+- Alertas técnicos atuais do catálogo e alergias ativas/em acompanhamento da unidade (se houver permissão de consulta) são exibidos. Não há mecanismo de associação automática entre alergias/interações e medicamentos; o profissional precisa revisar o prontuário.
+- A nova receita é registrada pelo fluxo existente, com novos IDs, profissional e data próprios; não atualiza a anterior, não copia assinatura, não realiza movimentação de estoque. A tabela medical_prescription_copies conserva origem, nova receita, profissional, função e horário da revisão.
+- As permissões de editar rascunho persistido, finalizar separadamente e cancelar não foram introduzidas; demandam um fluxo de estados próprio e revisão da dispensação e impressão.
+- Migração isolada: 2026_12_26_190000_create_medical_prescription_copies_table.php. Seeder: PrescriptionCopyPermissionSeeder. Não use migrate:fresh.
+- Testes: PrescriptionCopyTest e PrescriptionCopyScopeTest; executar somente com SQLite :memory: no ambiente testing. Repetir DynamicPrescriptionCatalogTest. Testar manualmente em DEMO antes de produção: função sem permissão, paciente/unidade diferentes, medicamento indisponível, revisão não marcada, cancelamento, registro novo e origem intacta.

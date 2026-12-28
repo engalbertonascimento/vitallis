@@ -57,26 +57,60 @@ html:has(#vit-confirm[open]){overflow:hidden}
  const dialog=document.getElementById('vit-confirm'), find=selector=>dialog.querySelector(selector);
  const primary=find('.vc-primary'), back=find('.vc-back'), close=find('.vc-close');
  let pending=null, focusBack=null, approved=null;
- document.addEventListener('submit',event=>{
-    const form=event.target;
-    if(!form.matches('form[data-vit-confirm]')||event.defaultPrevented)return;
-    if(approved===form){approved=null;return}
-    event.preventDefault();
-    if(dialog.open||pending)return;
-    const d=form.dataset;
-    pending={form,button:event.submitter};
-    const popup=form.closest('[popover]');
-    focusBack=popup?.previousElementSibling||event.submitter||document.activeElement;
-    if(popup?.matches(':popover-open'))popup.hidePopover();
+ function fill(d,label,focus){
     dialog.dataset.danger=d.danger||'0';
     find('h2').textContent=d.vitConfirm;
     find('#vit-confirm-msg').textContent=d.message||'Deseja continuar?';
     find('strong').textContent=d.person||'';
     find('#vit-confirm-context span').textContent=d.detail||'';
     find('#vit-confirm-context').hidden=!d.person&&!d.detail;
-    primary.textContent=d.primary||d.vitConfirm;primary.disabled=false;
+    primary.textContent=label||d.primary||d.vitConfirm;
+    primary.disabled=false;
+    focusBack=focus;
     dialog.showModal();back.focus();
+ }
+ function pendingState(){
+    const detail={dirty:false,saving:false};
+    window.dispatchEvent(new CustomEvent('vitallis:pending-navigation',{detail}));
+    return detail;
+ }
+ window.VitallisPendingNavigation=pendingState;
+ window.VitallisConfirmNavigation=(action,focus=document.activeElement)=>{
+    const state=pendingState();
+    if(state.saving)return false;
+    if(!state.dirty){action();return true;}
+    if(dialog.open||pending)return false;
+    pending={action};
+    fill({vitConfirm:'Alterações não salvas',message:'Existem alterações pendentes. Se continuar, elas serão descartadas.',danger:'1'},'Descartar e continuar',focus);
+    return false;
+ };
+ document.addEventListener('submit',event=>{
+    const form=event.target;
+    if(!form.matches('form[data-vit-confirm]')||event.defaultPrevented)return;
+    if(approved===form){approved=null;return}
+    event.preventDefault();
+    if(dialog.open||pending)return;
+    pending={form,button:event.submitter};
+    const popup=form.closest('[popover]');
+    const focus=popup?.previousElementSibling||event.submitter||document.activeElement;
+    if(popup?.matches(':popover-open'))popup.hidePopover();
+    fill(form.dataset,null,focus);
  },true);
+ // Somente links normais internos. Guias novas, downloads e links de âncora não descartam o formulário.
+ document.addEventListener('click',event=>{
+    if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    const link=event.target.closest?.('a[href]');
+    if(!link||link.hasAttribute('download')||(link.target&&link.target!=='_self'))return;
+    const href=link.getAttribute('href');
+    if(!href||href.startsWith('#'))return;
+    const url=new URL(link.href,location.href);
+    if(url.origin!==location.origin||!['http:','https:'].includes(url.protocol))return;
+    if(url.pathname===location.pathname&&url.search===location.search&&url.hash!==location.hash)return;
+    const state=pendingState();
+    if(!state.dirty&&!state.saving)return;
+    event.preventDefault();
+    window.VitallisConfirmNavigation(()=>location.assign(url.href),link);
+ });
  close.onclick=back.onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
     pending=null;approved=null;
@@ -89,6 +123,15 @@ html:has(#vit-confirm[open]){overflow:hidden}
  });
  primary.onclick=()=>{
     if(!pending||primary.disabled)return;
+    if(pending.action){
+        const action=pending.action;
+        // Só a confirmação explícita permite sair sem o alerta nativo.
+        primary.disabled=true;
+        window.dispatchEvent(new Event('vitallis:navigation-approved'));
+        dialog.close();
+        action();
+        return;
+    }
     const {form,button}=pending;
     if(!form.isConnected){dialog.close();return}
     primary.disabled=true;

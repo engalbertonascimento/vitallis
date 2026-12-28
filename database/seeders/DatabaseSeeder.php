@@ -12,6 +12,10 @@ class DatabaseSeeder extends Seeder
             PermissionSeeder::class,
             RoleSeeder::class,
             UserSecuritySeeder::class,
+            PatientConditionsPermissionSeeder::class,
+            PatientJourneyPermissionSeeder::class,
+            PatientDocumentPermissionSeeder::class,
+            FunctionalPermissionSeeder::class,
         ]);
     }
 }

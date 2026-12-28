@@ -325,6 +325,13 @@ Route::middleware([
         [RolePermissionController::class, 'index']
     )->name('roles.index');
 
+    Route::get('/funcoes-permissoes/{role}/tela-inicial', [RolePermissionController::class, 'homePage'])
+        ->whereNumber('role')->name('roles.home-page');
+    Route::put('/funcoes-permissoes/{role}/tela-inicial', [RolePermissionController::class, 'updateHomePage'])
+        ->whereNumber('role')->middleware('permission:unit_permissions.manage')->name('roles.update-home-page');
+
+    Route::get('/funcoes-permissoes/lista', [RolePermissionController::class, 'listing'])->name('roles.list');
+
     Route::get(
         '/funcoes-permissoes/{role}/editar',
         [RolePermissionController::class, 'edit']
@@ -749,6 +756,23 @@ Route::middleware([
   2 => 'permission:medical_records.evolutions.view',
 ))->name('clinical-evolutions.store');
 
+// Vitallis: rascunhos, conclusão e adendos de evoluções clínicas.
+Route::middleware([
+    'auth',
+    'permission:patients.view',
+    'permission:medical_records.view',
+    'permission:medical_records.evolutions.view',
+    'permission:medical_records.create',
+])->group(function () {
+    Route::post('/atendimentos-clinicos/{encounter}/evolucoes/fluxo',
+        [\App\Http\Controllers\ClinicalEvolutionWorkflowController::class, 'write'])
+        ->whereNumber('encounter')->name('clinical-evolutions.workflow');
+    Route::post('/evolucoes-clinicas/{evolution}/adendos',
+        [\App\Http\Controllers\ClinicalEvolutionWorkflowController::class, 'addendum'])
+        ->whereNumber('evolution')->name('clinical-evolutions.addenda');
+});
+
+
 /*
 |--------------------------------------------------------------------------
 | Prescrições Médicas
@@ -958,3 +982,21 @@ Route::middleware(['auth','permission:appointments.view'])->group(function () {
         ->whereNumber('id')->whereIn('operation',['checkin','confirm','start','complete','no_show','cancel'])
         ->name('attendance.execute');
 });
+
+// Problemas e alergias: escopo e permissões específicas validados no controlador.
+Route::middleware(['auth','permission:patients.view','permission:medical_records.view'])->group(function () {
+    Route::post('/pacientes/{patient}/condicoes/{kind}', [\App\Http\Controllers\PatientConditionsController::class,'store'])
+        ->whereNumber('patient')->whereIn('kind',['problem','allergy'])->name('patients.conditions.store');
+    Route::put('/pacientes/{patient}/condicoes/{kind}/{entry}', [\App\Http\Controllers\PatientConditionsController::class,'update'])
+        ->whereNumber('patient')->whereNumber('entry')->whereIn('kind',['problem','allergy'])->name('patients.conditions.update');
+    Route::patch('/pacientes/{patient}/condicoes/{kind}/{entry}/inativar', [\App\Http\Controllers\PatientConditionsController::class,'inactivate'])
+        ->whereNumber('patient')->whereNumber('entry')->whereIn('kind',['problem','allergy'])->name('patients.conditions.inactivate');
+    Route::post('/pacientes/{patient}/avaliacao-alergias', [\App\Http\Controllers\PatientConditionsController::class,'review'])
+        ->whereNumber('patient')->name('patients.conditions.review');
+});
+
+require __DIR__.'/patient-documents.php';
+
+require __DIR__.'/patient-discharge.php';
+
+require __DIR__.'/pharmacy.php';

@@ -495,3 +495,142 @@
     });
 })();
 </script>
+
+{{-- vitallis-pacientes-cep-v1 --}}
+<style>
+.vt-cep-help{font-size:12px;color:#475569;line-height:1.45;overflow-wrap:anywhere}
+.vt-cep-help:has(span:not(:empty)){margin-top:5px}
+.vt-cep-help button{display:inline-block;background:transparent;color:#047857;text-decoration:underline;font-size:12px;font-weight:600;padding:2px 0;margin-left:5px;cursor:pointer;border:0}
+.vt-cep-help button[hidden]{display:none!important}
+</style>
+<script>
+(() => {
+  'use strict';
+  function setup(input) {
+    const form = input.form;
+    if (!form || input.dataset.vtCepBound || input.disabled || input.readOnly) return;
+    const field = name => form.querySelector('[name="'+name+'"],[name$="['+name+']"],#'+name);
+    const fields = {logradouro:field('street'),bairro:field('district'),localidade:field('city'),uf:field('state')};
+    if (Object.values(fields).some(x=>!x)) return;
+    input.dataset.vtCepBound='1';
+    const info=document.createElement('div'),status=document.createElement('span'),action=document.createElement('button');
+    info.className='vt-cep-help';
+    status.setAttribute('role','status');
+    status.setAttribute('aria-live','polite');
+    action.type='button';
+    action.hidden=true;
+    info.append(status,action);
+    input.insertAdjacentElement('afterend',info);
+    const digits=s=>s.replace(/\D/g,'').slice(0,8);
+    const mask=s=>s.length>5?s.slice(0,5)+'-'+s.slice(5):s;
+    const formatOK=input.type==='text'||input.type==='tel'||input.type==='search';
+    input.inputMode='numeric';
+    if (formatOK) {
+      if(input.maxLength===8)input.maxLength=9;
+      if(/^\d{8}$/.test(input.value)&&!input.pattern)input.value=mask(input.value);
+    }
+    let seq=0, timer, controller, last=digits(input.value), edits=0;
+    const auto=new Map();
+    function tell(message,label,fn) {
+      status.textContent=message;
+      action.hidden=!label;
+      action.textContent=label||'';
+      action.onclick=fn||null;
+    }
+    let writing=false;
+    for (const el of Object.values(fields)){
+      const mark=()=>{if(!writing){auto.delete(el);edits++}};
+      el.addEventListener('input',mark);
+      el.addEventListener('change',mark);
+    }
+    function put(el,value){
+      writing=true;
+      try{
+        el.value=value;
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+        el.dispatchEvent(new Event('change',{bubbles:true}));
+      }finally{writing=false}
+    }
+    function clearAuto(){
+      for (const [el,value] of auto)if(el.value===value)put(el,'');
+      auto.clear();
+    }
+    function cancel(){
+      seq++;
+      clearTimeout(timer);
+      controller?.abort();
+      tell('');
+    }
+    async function lookup(cep){
+      cancel();
+      const key=seq, before=edits, ctrl=new AbortController();
+      controller=ctrl;
+      const current=()=>key===seq&&digits(input.value)===cep;
+      const timeout=setTimeout(()=>ctrl.abort(),6500);
+      tell('Consultando CEP…');
+      try{
+        const res=await fetch('https://viacep.com.br/ws/'+cep+'/json/',{
+          signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store'
+        });
+        if(!res.ok)throw Error();
+        const data=await res.json();
+        if(!current())return;
+        if(data.erro===true||data.erro==='true'){
+          tell('CEP não encontrado. Confira o número ou preencha o endereço manualmente.');return;
+        }
+        if(digits(String(data.cep||''))!==cep)throw Error();
+        const changes=[];
+        let missing=false;
+        for(const [name,el] of Object.entries(fields)){
+          let value=typeof data[name]==='string'?data[name].trim():'';
+          if(name==='uf')value=value.toUpperCase();
+          if(!value||el.disabled||el.readOnly||(el.maxLength>0&&value.length>el.maxLength)
+            ||(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===value))){
+            missing=true;continue;
+          }
+          if(el.value.trim()!==value)changes.push([el,value]);
+        }
+        if(!changes.length){tell(missing?'CEP localizado. Confira os campos não informados.':'Endereço conferido pelo CEP.');return;}
+        const apply=()=>{
+          if(!current())return;
+          for(const [el,value] of changes){
+            if(el.disabled||el.readOnly)continue;
+            put(el,value);
+            auto.set(el,el.value);
+          }
+          tell(missing?'Endereço parcial. Confira e complete os campos restantes.':'Endereço preenchido. Confira o número e o complemento.');
+        };
+        if(before!==edits||changes.some(([el])=>el.value.trim()!=='')){
+          const summary=changes.map(([,v])=>v).join(' · ');
+          tell('Endereço encontrado. Confira antes de substituir os campos: '+summary,'Usar endereço do CEP',apply);
+        }else apply();
+      }catch(err){
+        if(current())tell('Consulta indisponível. Preencha manualmente ou tente novamente.','Tentar novamente',()=>{if(current())lookup(cep)});
+      }finally{clearTimeout(timeout)}
+    }
+    function onCep(){
+      const cep=digits(input.value);
+      if(formatOK&&!input.pattern){
+        const pos=input.selectionStart??input.value.length;
+        const n=digits(input.value.slice(0,pos)).length;
+        if(input.value!==mask(cep)){
+          input.value=mask(cep);
+          const cursor=n+(n>5?1:0);
+          input.setSelectionRange(cursor,cursor);
+        }
+      }
+      if(cep===last)return;
+      last=cep;cancel();clearAuto();
+      if(cep.length===8)timer=setTimeout(()=>lookup(cep),250);
+      else if(cep.length)tell('Informe os 8 dígitos do CEP.');
+    }
+    input.addEventListener('input',onCep);
+    input.addEventListener('change',onCep);
+    form.addEventListener('reset',()=>{cancel();auto.clear();setTimeout(()=>last=digits(input.value),0)});
+    form.addEventListener('submit',cancel);
+  }
+  const start=()=>document.querySelectorAll('input[name="postal_code"],input[name$="[postal_code]"],input#postal_code').forEach(setup);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+
+</script>

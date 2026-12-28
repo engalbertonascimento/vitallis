@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Network, Role, Unit, User, Specialty, ProfessionalRegistration};
-use App\Services\UserPasswordService;
+use App\Services\{UserPasswordService, ProfessionalCouncil};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    private const LIMITED_ROLES = ['doctor', 'nursing', 'reception', 'unit-manager'];
+    private const LIMITED_ROLES = ['doctor', 'nursing', 'reception', 'unit-manager', 'pharmacy-pharmacist', 'pharmacy-assistant', 'pharmacy-manager'];
     private const CONTRACT_TYPES = ['clt','pj','statutory','autonomous','temporary','internship','outsourced','other'];
 
     private function scope(Request $request): array
@@ -248,7 +248,12 @@ class UserController extends Controller
         }
         $councils=[]; $registrationKeys=[];
         foreach($data['registrations']??[] as $i=>$reg){
-            $reg['council']=strtoupper(trim($reg['council']));
+            $reg['council']=ProfessionalCouncil::normalize($reg['council']);
+            $previous = $user && !empty($reg['id'])
+                ? $user->professionalRegistrations()->whereKey($reg['id'])->value('council') : null;
+            if (!ProfessionalCouncil::accepts($reg['council'],$previous)) {
+                throw ValidationException::withMessages(["registrations.$i.council"=>'Selecione um conselho profissional da lista.']);
+            }
             $reg['registration_number']=strtoupper(trim($reg['registration_number']));
             $key=$reg['council'].':'.$reg['registration_number'].':'.$reg['registration_state'];
             if(isset($registrationKeys[$key])) throw ValidationException::withMessages(["registrations.$i.registration_number"=>'Registro duplicado.']);

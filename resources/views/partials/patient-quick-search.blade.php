@@ -152,9 +152,9 @@ html:has(#vqp-box[open]){overflow:hidden}
         const name=document.createElement('strong'), detail=document.createElement('small'), action=document.createElement('b');
         name.textContent=p.name;
         detail.textContent='Nº '+p.id+(p.birth?'  ·  Nascimento '+p.birth.split('-').reverse().join('/'):'');
-        action.textContent='Abrir prontuário ↗︎';
-        a.href=p.url;a.target='_blank';a.rel='noopener noreferrer';
-        a.setAttribute('aria-label','Abrir prontuário de '+p.name+' em nova aba');
+        action.textContent='Abrir prontuário︎';
+        a.href=p.url;a.target='_self';
+        a.setAttribute('aria-label','Abrir prontuário de '+p.name+'');
         who.append(name,detail);a.append(who,action);li.append(a);list.append(li);
     }
     async function search(n){
