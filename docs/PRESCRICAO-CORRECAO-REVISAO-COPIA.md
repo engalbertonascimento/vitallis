@@ -1,0 +1,2 @@
+# Correção da confirmação de cópia
+O campo copy_reviewed não faz parte de uma prescrição nova e é excluído da validação nesse caso. Em uma cópia, continua obrigatório e deve ser explicitamente aceito. Mantêm-se as verificações de autorização, origem, contexto, catálogo, duração e confirmação dentro da transação. Não modifica banco, permissões ou prescrições existentes. A carga DEMO pode ser repetida após a correção.

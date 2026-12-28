@@ -196,6 +196,9 @@
                 </div>
 
                 <div class="medication-details">
+                    @if($item->pharmacy_medication_id && $item->authorized_quantity)
+                        <strong>Total autorizado:</strong> {{ $item->authorized_quantity }} {{ $item->authorized_unit }}<br>
+                    @endif
                     <strong>Dose:</strong> {{ $item->dose }}<br>
                     <strong>Via:</strong> {{ $item->route }}<br>
                     <strong>Frequência:</strong> {{ $item->frequency }}<br>
@@ -228,7 +231,7 @@
         <div class="signature-line"></div>
 
         <strong>
-            {{ $prescription->professional?->name ?? 'Médico responsável' }}
+            {{ $prescription->professional?->name ?? 'Médico(a) responsável' }}
         </strong>
 
         <div>

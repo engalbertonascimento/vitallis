@@ -82,6 +82,12 @@ class User extends Authenticatable
         ?int $networkId = null,
         ?int $unitId = null
     ): bool {
+        $work = \App\Services\WorkContext::current($this);
+        if ($work) {
+            return $this->active && $work->slug === $roleSlug
+                && ($networkId === null || $networkId === $work->network_id)
+                && ($unitId === null || $unitId === $work->unit_id);
+        }
         $query = DB::table('role_user')
             ->join(
                 'roles',
@@ -158,6 +164,11 @@ class User extends Authenticatable
         /*
          * Administrador global possui acesso irrestrito.
          */
+        // Farmácia: até o administrador precisa de uma unidade ativa com o módulo habilitado.
+        if (str_starts_with($permissionSlug, 'pharmacy.')
+            && !\App\Services\PharmacyAccess::contextAllows($this, $permissionSlug, $networkId, $unitId)) {
+            return false;
+        }
         if ($this->isVitallisAdmin()) {
             return true;
         }
@@ -166,6 +177,11 @@ class User extends Authenticatable
          * Quando o contexto não é informado explicitamente,
          * utiliza a unidade ativa da sessão ou user_contexts.
          */
+        $work = \App\Services\WorkContext::current($this);
+        if ($work && (($networkId !== null && $networkId !== $work->network_id)
+            || ($unitId !== null && $unitId !== $work->unit_id))) {
+            return false;
+        }
         $context = $this->resolvePermissionContext(
             $networkId,
             $unitId
@@ -217,6 +233,9 @@ class User extends Authenticatable
             $unitId
         );
 
+        if ($work) {
+            $roleIds = $roleIds->intersect([$work->role_id]);
+        }
         if ($roleIds->isEmpty()) {
             return false;
         }

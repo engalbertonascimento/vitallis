@@ -20,6 +20,7 @@ class UnitController extends Controller
         $allowedNetworks = $request->user()->isVitallisAdmin()
             ? null
             : DB::table('role_user')
+                ->where('role_user.id', request()->attributes->get('work.current')?->link_id)
                 ->join('roles', 'roles.id', '=', 'role_user.role_id')
                 ->where('role_user.user_id', $request->user()->id)
                 ->where('role_user.active', true)

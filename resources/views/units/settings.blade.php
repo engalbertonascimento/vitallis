@@ -33,6 +33,11 @@
             'has_material_control' => 'Controle de materiais',
             'has_equipment_management' => 'Gestão de equipamentos',
         ],
+        'Fluxo assistencial' => [
+            'requires_nursing_triage' => 'Exigir triagem de enfermagem',
+            'requires_nursing_before_medical' => 'Exigir acolhimento antes do atendimento médico',
+            'requires_clinical_record_before_completion' => 'Exigir registro clínico antes de finalizar',
+        ],
     ];
 
     $weekdays = [
@@ -106,7 +111,12 @@
                             {{ $section }}
                         </h3>
                         <p class="text-xs text-slate-500">
-                            Defina os recursos e condições de funcionamento desta unidade.
+                            @if($section === 'Fluxo assistencial')
+                                Defina as exigências para iniciar e finalizar atendimentos nesta unidade.
+                                Se qualquer exigência de enfermagem estiver ativa, o início exige acolhimento vinculado ao atendimento.
+                            @else
+                                Defina os recursos e condições de funcionamento desta unidade.
+                            @endif
                         </p>
                     </div>
 

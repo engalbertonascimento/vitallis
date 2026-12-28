@@ -242,9 +242,7 @@
             @else
 
                 @php
-                    $activeRole = $user->roles()
-                        ->wherePivot('active', true)
-                        ->first();
+                    $activeRole = request()->attributes->get('work.current');
                 @endphp
 
                 @if($activeRole)
@@ -258,7 +256,7 @@
                         <div class="mt-2">
 
                             <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                                {{ $activeRole->name }}
+                                {{ $activeRole->role_name }}
                             </span>
 
                         </div>

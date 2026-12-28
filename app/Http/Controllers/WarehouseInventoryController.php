@@ -23,23 +23,11 @@ class WarehouseInventoryController extends Controller
         );
 
         if (! $user->isVitallisAdmin()) {
-            $authorized = DB::table('role_user')
-                ->join('roles', 'roles.id', '=', 'role_user.role_id')
-                ->where('role_user.user_id', $user->id)
-                ->where('role_user.active', true)
-                ->where('roles.active', true)
-                ->whereNull('roles.deleted_at')
-                ->where(function ($query) use ($unit) {
-                    $query->where(function ($query) use ($unit) {
-                        $query->where('roles.slug', 'network-admin')
-                            ->where('role_user.network_id', $unit->network_id);
-                    })->orWhere(function ($query) use ($unit) {
-                        $query->where('roles.slug', 'unit-manager')
-                            ->where('role_user.unit_id', $unit->id);
-                    });
-                })
-                ->exists();
-
+            $work = $request->attributes->get('work.current');
+            $authorized = $work && (in_array($work->slug, ['network-admin','unit-manager'], true)
+                || ($work->slug === 'demo-v1-estoque' && app()->environment('local','testing')))
+                && $user->hasPermission('warehouse.inventory.manage', (int)$unit->network_id, (int)$unit->id)
+                && (int)$request->session()->get('active_unit_id') === (int)$unit->id;
             abort_unless($authorized, 403);
         }
 
@@ -72,6 +60,7 @@ class WarehouseInventoryController extends Controller
         $this->authorizeUnit($request, $unit);
 
         $inventory = DB::transaction(function () use ($request, $unit) {
+            if (\Illuminate\Support\Facades\Schema::hasTable('pharmacy_warehouse_links')) \App\Services\PharmacyOperations::mutex();
             $inventory = WarehouseInventory::create([
                 'unit_id' => $unit->id,
                 'created_by_user_id' => $request->user()->id,
@@ -80,6 +69,7 @@ class WarehouseInventoryController extends Controller
             ]);
 
             $stocks = WarehouseStock::query()
+                ->when(\Illuminate\Support\Facades\Schema::hasTable('pharmacy_warehouse_links'),fn($q)=>$q->whereNotIn('warehouse_item_id',DB::table('pharmacy_warehouse_links')->select('warehouse_item_id')))
                 ->where('unit_id', $unit->id)
                 ->get();
 
