@@ -87,7 +87,7 @@ class AttendanceListController extends Controller
         return $query->select('appointments.*')->selectSub(function($q){
             $q->from('medical_encounters as m')->selectRaw('COUNT(*)')
                 ->whereColumn('m.appointment_id','appointments.id')->whereNull('m.deleted_at')
-                ->whereColumn('m.patient_id','appointments.patient_id')->whereColumn('m.unit_id','appointments.unit_id')
+                ->whereColumn('m.patient_id','appointments.patient_id')->whereColumn('m.network_id','appointments.network_id')->whereColumn('m.unit_id','appointments.unit_id')
                 ->where(fn($w)=>$w->whereNotNull('m.assessment')->orWhereNotNull('m.history')
                     ->orWhereExists(fn($e)=>$e->selectRaw('1')->from('clinical_evolutions as ce')->whereColumn('ce.medical_encounter_id','m.id')));
         },'has_record');
@@ -150,7 +150,7 @@ class AttendanceListController extends Controller
         $per=(int)($v['linhas']??6);
         $total=$state===''?$counts->sum():$counts->get($state,0);
         $page=min(max(1,(int)ceil($total/$per)),max(1,$request->integer('page',1)));
-        $rows=$this->withRecord($query)->with(['patient:id,name,social_name','professional:id,name','schedule.specialtyRelation','schedule.serviceLocation'])
+        $rows=$this->withRecord($query)->with(['patient:id,name,social_name,active','professional:id,name','schedule.specialtyRelation','schedule.serviceLocation'])
             ->orderBy('starts_at')->orderBy('id')->paginate($per,['*'],'page',$page)->withQueryString();
         $nursing=$this->triaged($rows->getCollection()->pluck('id'));
         $actions=[];$pending=[];
@@ -161,7 +161,7 @@ class AttendanceListController extends Controller
             $actions[$a->id]=$this->commands($a,$s,$ok);
         }
         $labels=self::STATES;
-        $data=compact('rows','actions','counts','state','labels','day','pending','pros','specs','s');
+        $data=compact('nursing','rows','actions','counts','state','labels','day','pending','pros','specs','s');
         return response()->view($request->header('X-Vitallis-Lista')==='1'?'attendance.board':'attendance.index',$data)
             ->header('Cache-Control','private, no-store')->header('Vary','X-Vitallis-Lista, X-Vitallis-Filtros');
     }

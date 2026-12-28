@@ -1,6 +1,12 @@
 @php
     $fieldTabs = ['subjective_text'=>'Subjetivo','objective_text'=>'Objetivo','assessment_text'=>'Avaliação','plan_text'=>'Plano e conduta','notes'=>'Observações'];
     if ($readOnly) $fieldTabs['addenda']='Adendos';
+    $clinicalHints = [
+        'nutrition'=>['Relato alimentar e rotina','Medidas e dados observados','Avaliação nutricional','Metas e acompanhamento'],
+        'psychology'=>['Demanda relatada','Observações relevantes ao cuidado compartilhado','Avaliação do acompanhamento','Intervenções e próximos passos'],
+        'physiotherapy'=>['Limitações relatadas','Mobilidade e função observadas','Avaliação funcional','Intervenções e metas funcionais'],
+    ];
+    $fieldHints = $readOnly ? [] : ($clinicalHints[$kind ?? ''] ?? []);
 @endphp
 <nav class="ev-tablist" role="tablist" aria-label="Seções da evolução">
     @foreach($fieldTabs as $key=>$label)
@@ -55,7 +61,7 @@
                 </fieldset>
             @endif
             <label class="ev-label" for="{{ $prefix }}-{{ $field }}">Descrição complementar</label>
-            <textarea id="{{ $prefix }}-{{ $field }}" name="{{ $field }}" rows="3" @if($readOnly) readonly @else maxlength="5000" placeholder="Registre as informações clínicas pertinentes." @endif>{{ $fieldValues[$field] ?? '' }}</textarea>
+            <textarea id="{{ $prefix }}-{{ $field }}" name="{{ $field }}" rows="3" @if($readOnly) readonly @else maxlength="5000" placeholder="{{ $fieldHints[$loop->index] ?? 'Registre as informações clínicas pertinentes.' }}" @endif>{{ $fieldValues[$field] ?? '' }}</textarea>
         </section>
     @endforeach
     <section class="ev-card ev-tabpanel {{ $readOnly ? 'ev-readonly' : '' }}" role="tabpanel" id="{{ $prefix }}-panel-notes" aria-labelledby="{{ $prefix }}-tab-notes" hidden>

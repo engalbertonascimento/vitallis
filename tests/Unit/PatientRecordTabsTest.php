@@ -11,7 +11,7 @@ final class PatientRecordTabsTest extends TestCase
     {
         $all=['patients.view','medical_records.view',...array_keys(Tabs::permissions())];
         $sections=Tabs::sections(fn($p)=>in_array($p,$all,true),true);
-        $this->assertSame(['summary','nursing','anamnesis','evolutions','prescriptions','exams','conditions','journey','discharge','registration'],array_keys($sections));
+        $this->assertSame(['summary','nursing','anamnesis','evolutions','prescriptions','exams','conditions','journey','discharge','documents','registration'],array_keys($sections));
         foreach($sections as $section)$this->assertTrue($section[1]);
         $noClinical=Tabs::sections(fn($p)=>in_array($p,['patients.view','patients.registration.view','medical_records.evolutions.view'],true),false);
         $this->assertFalse($noClinical['evolutions'][1]);

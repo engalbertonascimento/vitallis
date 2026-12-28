@@ -148,6 +148,7 @@
         >
 
             @csrf
+            @include('clinic.hours')
 
 
             {{-- Atendimento --}}

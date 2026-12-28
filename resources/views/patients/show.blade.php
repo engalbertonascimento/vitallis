@@ -151,6 +151,27 @@
  <section class="vr-page">
  @if(!$context && $activeTab!=='registration')
     <div class="vr-content">Selecione a rede e a unidade para consultar os dados clínicos.</div>
+ @elseif(in_array($activeTab,['anamnesis','evolutions','prescriptions','exams'],true))
+    @php
+        $openVisits=$medicalEncounters->filter(fn($e)=>$e->status==='in_progress'
+            && ((int)$e->professional_user_id===(int)$actor->id || ($activeTab==='anamnesis' && $canSupervise)));
+        $chosenVisit=$openVisits->count()===1 ? $openVisits->first() : $openVisits->firstWhere('id',request()->integer('episode'));
+        if ($chosenVisit) {
+            $medicalEncounters=$medicalEncounters->filter(fn($e)=>$e->status!=='in_progress' || $e->id===$chosenVisit->id);
+            if ($activeTab==='anamnesis' && (int)$chosenVisit->professional_user_id===(int)$actor->id) $canEditClinicalRecord=true;
+        }
+    @endphp
+    @if($openVisits->count()>1)
+        <div class="vt-safety-note">Há mais de um atendimento em andamento. Selecione a consulta para esta aba.
+        @foreach($openVisits as $episode)
+            <a class="block underline" href="{{ route('patients.show',['patient'=>$patient,'tab'=>$activeTab,'episode'=>$episode->id]) }}">
+            {{ $chosenVisit?->id===$episode->id?'Selecionado · ':'' }}#{{ $episode->appointment_id }} · {{ $episode->started_at?->format('d/m/Y H:i') }} · {{ $episode->professional?->name }}</a>
+        @endforeach
+        </div>
+    @endif
+    @if($openVisits->count()<2 || $chosenVisit)
+        @include('patients.record.'.$activeTab)
+    @endif
  @elseif($activeTab==='summary')
     @include('patients.record.summary')
  @elseif($activeTab==='conditions')
@@ -203,7 +224,7 @@
  const active=document.querySelector('#vr .vr-tabs a[aria-current="page"]');
  if(!active)return;
  const tab=new URL(active.href).searchParams.get('tab'),title=active.textContent.trim();
- if(tab==='conditions'||tab==='summary'||tab==='journey'||tab==='anamnesis')return; // A aba possui navegação e formulários próprios.
+ if(tab==='documents'||tab==='conditions'||tab==='summary'||tab==='journey'||tab==='anamnesis')return; // A aba possui navegação e formulários próprios.
  const make=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text)x.textContent=text;return x};
  const clean=s=>String(s||'').replace(/\s+/g,' ').trim();
  const fold=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

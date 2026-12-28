@@ -84,6 +84,7 @@
     >
 
         @csrf
+            @include('clinic.hours')
         @method('PUT')
 
 

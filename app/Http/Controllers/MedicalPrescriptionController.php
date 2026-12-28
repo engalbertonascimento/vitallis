@@ -30,11 +30,8 @@ class MedicalPrescriptionController extends Controller
             abort(403, 'Selecione uma unidade ativa.');
         }
 
-        $hasContext = DB::table('user_contexts')
-            ->where('user_id', $user->id)
-            ->where('network_id', $networkId)
-            ->where('unit_id', $unitId)
-            ->exists();
+        $hasContext = (bool) (($workContext=\App\Services\WorkContext::current($user))
+                && $workContext->network_id===$networkId && $workContext->unit_id===$unitId && $user->active);
 
         if (! $hasContext) {
             abort(403, 'Contexto de unidade não autorizado.');

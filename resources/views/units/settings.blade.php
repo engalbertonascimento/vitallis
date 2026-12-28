@@ -114,6 +114,8 @@
                             @if($section === 'Fluxo assistencial')
                                 Defina as exigências para iniciar e finalizar atendimentos nesta unidade.
                                 Se qualquer exigência de enfermagem estiver ativa, o início exige acolhimento vinculado ao atendimento.
+                            @elseif($section === 'Funcionamento')
+                                O expediente orienta grades e agendamentos. Horários fora da faixa exigem confirmação. A modalidade 24 horas dispensa essa verificação.
                             @else
                                 Defina os recursos e condições de funcionamento desta unidade.
                             @endif

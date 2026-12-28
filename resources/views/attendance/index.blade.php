@@ -3,6 +3,7 @@
 @section('header','Lista de atendimento')
 @section('subtitle','Acompanhamento da agenda e das chegadas')
 @section('content')
+@include('clinic.drafts')
 <div id="va">
     <div class="va-title">
         <div><h1>Lista de atendimento</h1>

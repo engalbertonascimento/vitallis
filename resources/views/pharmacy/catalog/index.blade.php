@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', \App\Services\PharmacyCatalog::KINDS[$kind].' | Vitallis')
-@section('header', \App\Services\PharmacyCatalog::KINDS[$kind])
-@section('subtitle', 'Farmácia · Cadastros')
+@section('header', 'Cadastros auxiliares')
+@section('subtitle', 'Farmácia · Cadastros compartilhados')
 @section('content')
 @include('pharmacy.ui')
 @php
@@ -10,17 +10,31 @@
     $canStatus=\App\Services\PharmacyAccess::allows(auth()->user(),$catalog::statusPermission($kind));
     $showActions=$canStatus||$rows->contains(fn($r)=>$catalog::canEdit(auth()->user(),$kind,$r));
 @endphp
-<div class="vt-pharmacy-ui w-full min-w-0 space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+<div class="vt-pharmacy-ui vac">
+    <div class="vac-grid">
+    @include('pharmacy.catalog._config-tabs')
+    <div class="vac-list">
+    <div class="vac-head flex flex-wrap items-center justify-between gap-3">
         <div><h1 class="text-xl font-semibold text-slate-900">{{ $catalog::KINDS[$kind] }}</h1>
         <p class="text-xs text-slate-500">{{ $ctx->network_name }} · Cadastros compartilhados na rede</p></div>
         @if($canCreate)<a href="{{ route('pharmacy.catalog.create',$kind) }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Novo cadastro</a>@endif
     </div>
 
     @if($errors->any())<div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{{ $errors->first() }}</div>@endif
-    <form method="GET" action="{{ route('pharmacy.catalog.index',$kind) }}" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3">
+    <form method="GET" action="{{ route('pharmacy.catalog.index',$kind) }}" class="vac-filter">
         <label class="min-w-48 flex-1 text-sm font-medium text-slate-700">Pesquisar
-            <input type="search" name="q" value="{{ $filters['q']??'' }}" placeholder="Nome, código ou identificação" class="mt-1 block w-full rounded-lg border-slate-300 text-sm">
+            <input type="search" name="q" value="{{ $filters['q']??'' }}" placeholder="{{ match($kind) {
+                'principios-ativos'=>'Nome do princípio ativo ou código',
+                'fabricantes'=>'Nome, código ou identificação do fabricante',
+                'fornecedores'=>'Razão social, código ou identificação',
+                'categorias'=>'Nome da categoria ou código',
+                'classes-terapeuticas'=>'Nome da classe terapêutica ou código',
+                'unidades-de-medida'=>'Nome ou sigla da unidade',
+                'formas-farmaceuticas'=>'Nome da forma farmacêutica ou código',
+                'vias-de-administracao'=>'Nome da via ou código',
+                'frequencias'=>'Nome da frequência ou código',
+                default=>'Nome ou código'
+            } }}" class="mt-1 block w-full rounded-lg border-slate-300 text-sm">
         </label>
         <label class="text-sm font-medium text-slate-700">Situação
             <select name="status" class="mt-1 block rounded-lg border-slate-300 text-sm"><option value="">Todas</option>
@@ -30,8 +44,7 @@
         <button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Filtrar</button>
         <a href="{{ route('pharmacy.catalog.index',$kind) }}" class="px-2 py-2 text-sm text-emerald-700">Limpar</a>
     </form>
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="overflow-x-auto"><table class="w-full text-left text-sm">
+    <div class="vac-scroll" role="region" tabindex="0" aria-label="Lista de cadastros"><table class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Nome</th><th class="px-4 py-3">Código / sigla</th><th class="px-4 py-3">Situação</th><th class="px-4 py-3">Consulta</th>@if($showActions)<th class="px-4 py-3 text-right">Ações</th>@endif</tr></thead>
             <tbody class="divide-y divide-slate-100">
             @forelse($rows as $row)
@@ -54,7 +67,8 @@
             @empty<tr><td colspan="{{ $showActions?5:4 }}" class="px-4 py-8 text-center text-slate-500">Nenhum cadastro encontrado.</td></tr>@endforelse
             </tbody>
         </table></div>
-        <div class="border-t border-slate-200 px-4 py-3">{{ $rows->links() }}</div>
+        <div class="vac-pages">{{ $rows->links() }}</div>
+</div>
     </div>
 </div>
 @include('pharmacy.interaction')

@@ -23,11 +23,8 @@ class MedicalExamPrintController extends Controller
         abort_unless($networkId && $unitId, 403);
 
         abort_unless(
-            DB::table('user_contexts')
-                ->where('user_id', $user->id)
-                ->where('network_id', $networkId)
-                ->where('unit_id', $unitId)
-                ->exists(),
+            (bool) (($workContext=\App\Services\WorkContext::current($user))
+                && $workContext->network_id===$networkId && $workContext->unit_id===$unitId && $user->active),
             403
         );
 

@@ -137,11 +137,13 @@
         ====================================================== --}}
         <form
             method="POST"
-            action="{{ route('appointments.store') }}"
+            data-vt-clinic="1" action="{{ route('appointments.store') }}"
             class="space-y-6"
         >
 
             @csrf
+            @include('clinic.hours')
+            @include('clinic.booking')
 
 
             {{-- =================================================
@@ -210,7 +212,7 @@
                                 <option
                                     value="{{ $patient->id }}"
                                     @selected(
-                                        (string) old('patient_id')
+                                        (string) old('patient_id',$origin?->patient_id)
                                         ===
                                         (string) $patient->id
                                     )
@@ -292,7 +294,7 @@
                                 data-end-time="{{ substr($schedule->ends_at, 0, 5) }}"
                                 data-duration="{{ $schedule->slot_duration_minutes }}"
                                 @selected(
-                                    (string) old('schedule_id')
+                                    (string) old('schedule_id',$origin?->schedule_id)
                                     ===
                                     (string) $schedule->id
                                 )
@@ -387,7 +389,7 @@
                             type="date"
                             required
                             min="{{ now()->format('Y-m-d') }}"
-                            value="{{ old('date') }}"
+                            value="{{ old('date',$origin ? max(today()->toDateString(),\App\Services\ClinicAgenda::suggested($origin)->toDateString()) : (request('walk_in')==='1' ? today()->toDateString() : null)) }}"
                             class="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                         >
 
@@ -478,7 +480,7 @@
                             name="reason"
                             type="text"
                             maxlength="255"
-                            value="{{ old('reason') }}"
+                            value="{{ old('reason',$origin?'Retorno':'') }}"
                             placeholder="Ex.: Consulta cardiológica"
                             class="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                         >

@@ -2,6 +2,11 @@
     // vt-recepcao-ficha-v1
     $vtListUser = auth()->user();
     $vtListContext = $vtListUser ? \App\Services\WorkContext::current($vtListUser) : null;
+    $canTriage = $vtListContext && $vtListContext->unit_id && $s['record']
+        && $vtListUser->hasPermission('medical_records.create')
+        && $vtListUser->hasPermission('medical_records.nursing.view')
+        && $vtListUser->hasPermission('medical_records.nursing.create')
+        && $vtListUser->hasPermission('medical_records.allergies.view');
     $vtListIds = [];
     if ($vtListContext && $vtListContext->network_id && $vtListContext->unit_id
         && $vtListUser->active && $vtListUser->hasPermission('patients.view')
@@ -54,7 +59,7 @@
                         <td><span title="{{ $un?->network?->name }} · {{ $un?->name }}">{{ $un?->name }}</span><small>{{ $a->schedule?->serviceLocation?->name ?? $a->schedule?->room ?? '—' }}</small></td>
                         <td>
                             <span class="va-label" data-state="{{ $a->status }}">{{ $labels[$a->status]??$a->status }}</span>
-                            @if($pending[$a->id])<small title="A unidade exige uma avaliação de enfermagem vinculada a este agendamento.">Sem triagem vinculada</small>@endif
+                            @if($pending[$a->id])<small title="A unidade exige uma avaliação de enfermagem vinculada a este agendamento.">Aguardando acolhimento</small>@elseif($a->status==='waiting' && $s['record'] && $nursing->has($a->id))<small>Acolhimento registrado</small>@endif
                         </td>
                         @if($vtListHasActions)
                         <td>
@@ -62,6 +67,10 @@
                                 <button type="button" class="va-toggle" popovertarget="va-a-{{ $a->id }}" aria-label="Ações de {{ $name }}">Ações ▾</button>
                                 <div popover="auto" class="va-menu" id="va-a-{{ $a->id }}">
                                     @if($vtListRegistration)<a href="{{ $vtListUrl }}">Abrir ficha cadastral</a>@elseif($read)<a href="{{ $vtListUrl }}">Abrir prontuário</a>@endif
+                                    @if($canTriage && $a->patient?->active && $a->status==='waiting' && !$nursing->has($a->id)
+                                        && (int)$a->network_id===(int)$vtListContext->network_id && (int)$a->unit_id===(int)$vtListContext->unit_id)
+                                        <a href="{{ route('patients.show',['patient'=>$a->patient,'tab'=>'nursing','nursing_new'=>1,'appointment_id'=>$a->id]) }}">Acolher</a>
+                                    @endif
                                     @foreach($actions[$a->id] as $op=>$text)
                                         @php
                                             $explanation = match ($op) {

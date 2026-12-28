@@ -27,6 +27,9 @@
 @endphp
 
 <div class="space-y-6">
+    @include('partials.vitallis-confirmacao')
+    @include('clinic.drafts')
+    @if($errors->any() || session('error'))<div role="alert" class="vt-safety-note" data-error>{{ $errors->first() ?: session('error') }}</div>@endif
 
     {{-- Cabeçalho --}}
     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -42,6 +45,17 @@
         </div>
 
         <div class="flex flex-wrap gap-3">
+            @if(!$globalConsultation && $context && $user->hasPermission('patients.view'))
+                @if($user->hasPermission('clinic_cash.view'))
+                    <a class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm" href="{{ route('clinic.cash') }}">Caixa</a>
+                @endif
+                @if($canCreateAppointment && $user->hasPermission('appointments.returns'))
+                    <a class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm" href="{{ route('clinic.returns') }}">Retornos</a>
+                @endif
+                @if($canCreateAppointment && \App\Models\UnitSetting::where('unit_id',$context->unit_id)->value('accepts_walk_ins'))
+                    <a class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm" href="{{ route('appointments.create',['walk_in'=>1]) }}">Demanda espontânea</a>
+                @endif
+            @endif
 
             @if(!$globalConsultation && $user->hasPermission('schedules.view'))
                 <a
@@ -538,7 +552,7 @@
 
                                             {{-- Check-in --}}
                                             @if(
-                                                !$globalConsultation && $user->hasPermission('appointments.checkin')
+                                                !$globalConsultation && $user->hasPermission('appointments.checkin') && $appointment->starts_at->isToday()
                                                 && in_array($appointment->status, ['scheduled', 'confirmed'])
                                             )
 
@@ -588,7 +602,7 @@
 
                                             {{-- Iniciar atendimento --}}
                                             @if(
-                                                !$globalConsultation && $user->hasPermission('appointments.start')
+                                                !$globalConsultation && $user->hasPermission('appointments.start') && ((int)$appointment->professional_user_id===(int)$user->id || $user->hasPermission('medical_records.supervise'))
                                                 && $appointment->status === 'waiting'
                                             )
                                             
@@ -625,14 +639,14 @@
 
                                             {{-- Finalizar atendimento --}}
                                             @if(
-                                                !$globalConsultation && $user->hasPermission('appointments.complete')
+                                                !$globalConsultation && $user->hasPermission('appointments.complete') && ((int)$appointment->professional_user_id===(int)$user->id || $user->hasPermission('medical_records.supervise'))
                                                 && $appointment->status === 'in_progress'
                                             )
 
                                                 <form
                                                     method="POST"
                                                     action="{{ route('appointments.complete', $appointment) }}"
-                                                    onsubmit="return confirm('Confirmar a finalização deste atendimento?')"
+                                                    data-vit-confirm="Finalizar atendimento?" data-message="Confira o prontuário antes de encerrar." data-person="Paciente nº {{ $appointment->patient_id }}" data-primary="Finalizar"
                                                 >
                                                     @csrf
                                                     @method('PATCH')

@@ -72,7 +72,7 @@
    <section id="an-current" class="an-panel">
     <b>Anamnese do atendimento atual</b>
     @if($currentEncounter)<p class="an-meta">#{{ $currentEncounter->id }} · {{ $currentEncounter->professional?->name }} · {{ $currentEncounter->unit?->name }}</p>@endif
-    @if($errors->any())<p role="alert" style="color:#a52936">{{ $errors->first() }}</p>@endif
+    @if($errors->any())<p role="alert" class="vt-safety-note" data-error>{{ $errors->first() }}</p>@endif
     @if($intake)
      <details class="an-card an-ref"><summary>Acolhimento deste atendimento · {{ $intake->created_at?->format('d/m/Y H:i') }}</summary>
       @foreach(['chief_complaint'=>'Queixa informada','symptom_duration'=>'Duração dos sintomas','medical_history'=>'Histórico informado','lifestyle'=>'Hábitos de vida'] as $key=>$label)
@@ -81,11 +81,11 @@
      </details>
     @endif
     @if($canCreate)
-     <form method="POST" action="{{ route('medical-anamnesis.update', $currentEncounter) }}">
+     <form method="POST" data-vt-clinic="4" data-vt-retry="{{ $errors->any() ? 1 : 0 }}" action="{{ route('medical-anamnesis.update', $currentEncounter) }}">
       @csrf @method('PUT')
       <div class="an-fields">
        @foreach($fields as $field=>$label)
-        <div><label for="anamnesis-{{ $field }}">{{ $label }}</label><textarea id="anamnesis-{{ $field }}" name="{{ $field }}" maxlength="{{ $field === 'chief_complaint' ? 10000 : 30000 }}">{{ old($field, $currentEncounter->{$field}) }}</textarea></div>
+        <div><label for="anamnesis-{{ $field }}">{{ $label }}</label><textarea id="anamnesis-{{ $field }}" name="{{ $field }}" @if($errors->has($field)) aria-invalid="true" @endif maxlength="{{ $field === 'chief_complaint' ? 10000 : 30000 }}">{{ old($field, $currentEncounter->{$field}) }}</textarea></div>
        @endforeach
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="an-save" type="submit">Salvar Anamnese</button></div>

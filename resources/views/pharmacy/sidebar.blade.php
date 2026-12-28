@@ -10,14 +10,11 @@
             <a href="{{ route('pharmacy.medications.index') }}" @if(request()->routeIs('pharmacy.medications.*')) aria-current="page" @endif class="block rounded-lg px-4 py-3 text-sm {{ request()->routeIs('pharmacy.medications.*')?'bg-emerald-700 font-medium':'text-emerald-50 hover:bg-emerald-700' }}">Medicamentos</a>
         @endif
         @if(isset($pharmacyNav['catalog']))
-            <details class="space-y-1" @if(request()->routeIs('pharmacy.catalog.*')) open @endif>
-                <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm text-emerald-50 hover:bg-emerald-700"><span>Cadastros</span><span aria-hidden="true" class="vt-menu-chevron"></span></summary>
-                <div class="space-y-1 pl-4">
-                    @foreach($pharmacyNav['catalog'] as $kind=>$label)
-                        <a href="{{ route('pharmacy.catalog.index',$kind) }}" @if(request()->routeIs('pharmacy.catalog.*') && request()->route('kind')===$kind) aria-current="page" @endif class="block rounded-lg px-3 py-2 text-sm {{ request()->routeIs('pharmacy.catalog.*') && request()->route('kind')===$kind?'bg-emerald-700 font-medium':'text-emerald-100 hover:bg-emerald-700' }}">{{ $label }}</a>
-                    @endforeach
-                </div>
-            </details>
+            @if(!empty($pharmacyNav['catalog']))
+                <a data-vt-config-link href="{{ route('pharmacy.catalog.index',array_key_first($pharmacyNav['catalog'])) }}"
+                           @if(request()->routeIs('pharmacy.catalog.*')) aria-current="page" @endif
+                           class="block rounded-lg px-4 py-3 text-sm {{ request()->routeIs('pharmacy.catalog.*')?'bg-emerald-700 font-medium':'text-emerald-100 hover:bg-emerald-700' }}">Cadastros auxiliares</a>
+            @endif
         @endif
         @foreach($pharmacyOps as $section=>$item)
             <a href="{{ route('pharmacy.operations.index',$section) }}" class="block rounded-lg px-4 py-3 text-sm {{ request()->routeIs('pharmacy.operations.*') && request()->route('section')===$section?'bg-emerald-700 font-medium':'text-emerald-50 hover:bg-emerald-700' }}">{{ $item[0] }}</a>

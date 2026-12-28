@@ -63,6 +63,7 @@
 
 </div>
 
+    @include('partials.vitallis-clinica')
 </body>
 
 </html>

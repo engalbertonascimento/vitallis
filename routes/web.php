@@ -1000,3 +1000,16 @@ require __DIR__.'/patient-documents.php';
 require __DIR__.'/patient-discharge.php';
 
 require __DIR__.'/pharmacy.php';
+
+// Ambulatório • permissões por função, com unidade ativa obrigatória.
+Route::middleware(['auth','permission:appointments.view','permission:patients.view'])
+    ->controller(\App\Http\Controllers\ClinicOperationsController::class)->group(function(){
+        Route::get('/clinica/retornos','returns')->middleware(['permission:appointments.returns','permission:appointments.create'])->name('clinic.returns');
+        Route::get('/clinica/caixa','cash')->middleware('permission:clinic_cash.view')->name('clinic.cash');
+        Route::post('/clinica/caixa','postCash')->middleware('permission:clinic_cash.view')->name('clinic.cash.post');
+    });
+Route::middleware(['auth','permission:patients.view','permission:medical_records.view','permission:medical_records.documents.view'])
+    ->controller(\App\Http\Controllers\ClinicOperationsController::class)->group(function(){
+        Route::post('/clinica/pacientes/{patient}/documentos','issue')->middleware('permission:medical_records.documents.create')->name('clinic.issue');
+        Route::get('/clinica/pacientes/{patient}/documentos/{document}','printDocument')->whereNumber('document')->name('clinic.print');
+    });

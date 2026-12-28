@@ -130,12 +130,21 @@ class UnitSettingController extends Controller
             $rules[$field] = ['required', 'boolean'];
         }
 
-        $rules['hours'] = ['required', 'array'];
+        $rules['hours'] = ['required','array:0,1,2,3,4,5,6','size:7'];
         $rules['hours.*.is_open'] = ['required', 'boolean'];
         $rules['hours.*.opens_at'] = ['nullable', 'date_format:H:i'];
         $rules['hours.*.closes_at'] = ['nullable', 'date_format:H:i'];
 
         $data = $request->validate($rules);
+        foreach ($data['hours'] as $day=>$period) {
+            if (!$period['is_open'] || $data['operates_24h']) continue;
+            if (empty($period['opens_at']) || empty($period['closes_at']) || $period['opens_at'] >= $period['closes_at']) {
+                $label=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'][$day];
+                \App\Services\ClinicAgenda::fail("hours.$day.opens_at","Confira o expediente de $label. A abertura deve ser anterior ao fechamento.");
+            }
+        }
+        if ($data['has_medication_dispensing'] && !$data['has_pharmacy'])
+            \App\Services\ClinicAgenda::fail('has_medication_dispensing','Para desativar a farmácia, desative também a dispensação de medicamentos.');
 
         DB::transaction(function () use ($unit, $request, $data, $booleanFields) {
             $settingsData = [];

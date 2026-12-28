@@ -167,6 +167,8 @@ class ScheduleController extends Controller
         $this->validateSchedulePeriod(
             $validated
         );
+        \App\Services\ClinicAgenda::checkHours($context->unit_id,(int)$validated['weekday'],$validated['starts_at'],
+            $validated['ends_at'],$request->boolean('outside_hours'));
 
         $this->validateProfessionalAccess(
             (int) $validated['professional_user_id'],
@@ -341,6 +343,8 @@ class ScheduleController extends Controller
         $this->validateSchedulePeriod(
             $validated
         );
+        \App\Services\ClinicAgenda::checkHours($context->unit_id,(int)$validated['weekday'],$validated['starts_at'],
+            $validated['ends_at'],$request->boolean('outside_hours'));
 
         $this->validateProfessionalAccess(
             (int) $validated['professional_user_id'],

@@ -305,8 +305,19 @@ final class PharmacyMedicationTest extends TestCase
             auth()->setUser($user);
             $this->assertSame($catalog::KINDS,$nav::navigation($user)['catalog']);
             $menu=view('pharmacy.sidebar')->render();
+            $this->assertSame(1,substr_count($menu,'data-vt-config-link'));
+            $this->assertStringContainsString('Cadastros auxiliares',$menu);
+            $first=array_key_first($catalog::KINDS);
             foreach($catalog::KINDS as $kind=>$label){
-                $this->assertStringContainsString('href="'.route('pharmacy.catalog.index',$kind).'"',$menu);
+                $href='href="'.route('pharmacy.catalog.index',$kind).'"';
+                $this->assertSame($kind===$first?1:0,substr_count($menu,$href));
+                $tabs=view('pharmacy.catalog._config-tabs',compact('kind'))->render();
+                $this->assertSame(1,substr_count($tabs,'aria-current="page"'));
+                $this->assertMatchesRegularExpression('~'.preg_quote($href,'~').'\s+aria-current="page"~',$tabs);
+                foreach($catalog::KINDS as $key=>$text){
+                    $this->assertSame(1,substr_count($tabs,'href="'.route('pharmacy.catalog.index',$key).'"'));
+                    $this->assertStringContainsString('>'.e($text).'</a>',$tabs);
+                }
                 $this->assertSame(in_array($kind,$editable,true),$catalog::canEdit($user,$kind),$role.' '.$kind);
                 if(!in_array($kind,$editable,true))$this->fails(403,fn()=>$catalog::create($user,$kind,['name'=>'QA']));
             }

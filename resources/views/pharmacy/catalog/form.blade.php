@@ -1,10 +1,13 @@
 @extends('layouts.app')
 @section('title', ($row?'Editar':'Novo').' cadastro | Vitallis')
-@section('header', \App\Services\PharmacyCatalog::KINDS[$kind])
-@section('subtitle', 'Farmácia · Cadastros')
+@section('header', 'Cadastros auxiliares')
+@section('subtitle', 'Farmácia · Cadastros compartilhados')
 @section('content')
 @include('pharmacy.ui')
-<div class="vt-pharmacy-ui w-full min-w-0 space-y-3">
+<div class="vt-pharmacy-ui vac">
+    <div class="vac-grid">
+    @include('pharmacy.catalog._config-tabs')
+    <div class="vac-panel space-y-3">
     <h1 class="text-xl font-semibold text-slate-900">{{ $row?'Editar cadastro':'Novo cadastro' }}</h1>
     <p class="text-sm text-slate-500">{{ $ctx->network_name }} · {{ \App\Services\PharmacyCatalog::KINDS[$kind] }}</p>
     <form method="POST" action="{{ $row?route('pharmacy.catalog.update',[$kind,$row->id]):route('pharmacy.catalog.store',$kind) }}" data-pharmacy-catalog-edit data-pending="{{ $errors->any()?'1':'0' }}" novalidate data-vit-confirm="{{ $row?'Salvar alterações do cadastro?':'Registrar novo cadastro?' }}" data-primary="Salvar cadastro" data-message="Confira os dados. O registro e as alterações serão mantidos no histórico." class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -33,6 +36,8 @@
             <button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Salvar cadastro</button>
         </footer>
     </form>
+</div>
+    </div>
 </div>
 @include('pharmacy.interaction')
 @endsection

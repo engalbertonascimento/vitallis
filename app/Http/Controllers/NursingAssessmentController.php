@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\NursingAssessment;
 use App\Models\Patient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+use App\Services\ClinicTriage;
 
 class NursingAssessmentController extends Controller
 {
@@ -19,33 +17,13 @@ class NursingAssessmentController extends Controller
             abort(403, 'Sem permissão para registrar acolhimento.');
         }
 
-        $networkId = (int) $request->session()->get('active_network_id');
-        $unitId = (int) $request->session()->get('active_unit_id');
-
-        if (! $networkId || ! $unitId) {
-            abort(403, 'Selecione uma unidade ativa.');
-        }
-
-        $hasContext = DB::table('user_contexts')
-            ->where('user_id', $user->id)
-            ->where('network_id', $networkId)
-            ->where('unit_id', $unitId)
-            ->exists();
-
-        if (! $hasContext) {
-            abort(403, 'Contexto de unidade não autorizado.');
-        }
-
-        $patientInNetwork = $patient->networks()
-            ->where('networks.id', $networkId)
-            ->wherePivot('active', true)
-            ->exists();
-
-        if (! $patientInNetwork) {
-            abort(403, 'Paciente não vinculado à rede atual.');
-        }
+        $work = \App\Services\PatientConditions::scope($patient, $user);
+        abort_unless($work && $patient->active, 403, 'Confira o paciente e a unidade ativa.');
+        $networkId = $work->network_id;
+        $unitId = $work->unit_id;
 
         $data = $request->validate([
+            'appointment_id' => ['nullable', 'integer', 'min:1'],
             'chief_complaint' => ['required', 'string', 'max:10000'],
             'symptom_duration' => ['nullable', 'string', 'max:255'],
             'medical_history' => ['nullable', 'string', 'max:30000'],
@@ -63,9 +41,12 @@ class NursingAssessmentController extends Controller
             'pain_scale' => ['nullable', 'integer', 'between:0,10'],
             'nursing_notes' => ['nullable', 'string', 'max:30000'],
             'referral' => ['nullable', 'string', 'max:10000'],
+        ], [
+            'chief_complaint.required' => 'Informe a queixa principal na avaliação inicial.',
+            'appointment_id.integer' => 'Selecione uma consulta válida.',
         ]);
 
-        NursingAssessment::create(array_merge($data, [
+        ClinicTriage::record(array_merge($data, [
             'patient_id' => $patient->id,
             'network_id' => $networkId,
             'unit_id' => $unitId,
@@ -77,6 +58,8 @@ class NursingAssessmentController extends Controller
                 'patient' => $patient->id,
                 'tab' => 'nursing',
             ])
-            ->with('success', 'Acolhimento registrado com sucesso.');
+            ->with('success', !empty($data['appointment_id'])
+                ? 'Acolhimento vinculado. O paciente continua na fila até o início da consulta.'
+                : 'Acolhimento avulso registrado sem vínculo com a fila.');
     }
 }

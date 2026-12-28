@@ -8,7 +8,8 @@ use Illuminate\Validation\Rule;
 
 final class ClinicalEvolutionWorkflow
 {
-    public const TYPES = ['medical' => 'Médico(a)', 'nursing' => 'Enfermeiro(a)'];
+    public const TYPES = ['medical' => 'Médico(a)', 'nursing' => 'Enfermeiro(a)',
+        'nutrition'=>'Nutrição','psychology'=>'Psicologia','physiotherapy'=>'Fisioterapia'];
     public const OPTIONS = [
         'situation' => ['Sem queixas no momento', 'Queixa persistente', 'Melhora dos sintomas', 'Piora dos sintomas', 'Nova queixa'],
         'general' => ['Bom estado geral', 'Regular estado geral', 'Mau estado geral'],
@@ -27,8 +28,8 @@ final class ClinicalEvolutionWorkflow
 
         $network = (int) $request->session()->get('active_network_id');
         $unit = (int) $request->session()->get('active_unit_id');
-        if (!$network || !$unit || !DB::table('user_contexts')->where('user_id', $actor->id)
-            ->where('network_id', $network)->where('unit_id', $unit)->exists()) return null;
+        $work=WorkContext::current($actor);
+        if (!$network || !$unit || !$actor->active || !$work || $work->network_id!==$network || $work->unit_id!==$unit) return null;
         return ['network_id' => $network, 'unit_id' => $unit];
     }
 

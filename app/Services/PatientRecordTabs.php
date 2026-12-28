@@ -71,6 +71,11 @@ final class PatientRecordTabs
             'view'=>['medical_records.discharge.view'=>'Consultar desfecho'],
             'actions'=>['medical_records.discharge.create'=>'Registrar desfecho'],
         ],
+        'documents' => [
+            'label'=>'Documentos',
+            'view'=>['medical_records.documents.view'=>'Consultar documentos emitidos'],
+            'actions'=>['medical_records.documents.create'=>'Emitir documentos no próprio atendimento'],
+        ],
         'registration' => [
             'label'=>'Cadastro',
             'catalog_label'=>'Cadastro e anexos',

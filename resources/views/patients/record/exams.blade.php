@@ -33,13 +33,17 @@
     @if($canCreate)
         <section id="exam-editor" class="hidden rounded-xl border border-emerald-200 p-4">
             <form method="POST"
-                action="{{ route('medical-exams.store', $currentEncounter) }}"
+                data-vt-clinic="5" data-vt-retry="{{ $errors->any() ? 1 : 0 }}" action="{{ route('medical-exams.store', $currentEncounter) }}"
                 class="space-y-4">
                 @csrf
+                <p class="text-xs text-slate-600">* Campo obrigatório</p>
+                @if($errors->hasAny(['priority','items','items.*','clinical_justification']))
+                    <div role="alert" class="vt-safety-note" data-error>Solicitação não registrada. Confira todos os campos, inclusive a prioridade, antes de enviar novamente. {{ $errors->first() }}</div>
+                @endif
 
                 <div>
-                    <label class="text-sm font-semibold">Prioridade</label>
-                    <select name="priority" required
+                    <label for="vt-exam-priority" class="text-sm font-semibold">Prioridade *</label>
+                    <select id="vt-exam-priority" name="priority" required
                         class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm">
                         <option value="routine">Rotina</option>
                         <option value="urgent">Urgente</option>
@@ -48,8 +52,8 @@
 
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
-                        <label class="text-sm font-semibold">Categoria</label>
-                        <select name="items[0][exam_category]" required
+                        <label for="vt-exam-itemsexam_category" class="text-sm font-semibold">Categoria *</label>
+                        <select id="vt-exam-itemsexam_category" name="items[0][exam_category]" required
                             class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm">
                             <option value="">Selecione</option>
                             <option value="laboratory">Laboratorial</option>
@@ -61,22 +65,22 @@
                     </div>
 
                     <div>
-                        <label class="text-sm font-semibold">Exame</label>
-                        <input name="items[0][exam_name]" required
-                            placeholder="Nome do exame"
+                        <label for="vt-exam-itemsexam_name" class="text-sm font-semibold">Exame *</label>
+                        <input id="vt-exam-itemsexam_name" name="items[0][exam_name]" required
+                            maxlength="255" placeholder="Informe o nome do exame solicitado"
                             class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm">
                     </div>
                 </div>
 
                 <div>
-                    <label class="text-sm font-semibold">Orientações específicas</label>
-                    <textarea name="items[0][instructions]" rows="2" placeholder="Ex.: Informar preparo ou orientações específicas do exame."
+                    <label for="vt-exam-itemsinstructions" class="text-sm font-semibold">Orientações específicas</label>
+                    <textarea id="vt-exam-itemsinstructions" name="items[0][instructions]" maxlength="10000" rows="2" placeholder="Ex.: Informar preparo ou orientações específicas do exame."
                         class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"></textarea>
                 </div>
 
                 <div>
-                    <label class="text-sm font-semibold">Justificativa clínica</label>
-                    <textarea name="clinical_justification" rows="2" placeholder="Ex.: Investigação de sintomas ou acompanhamento clínico."
+                    <label for="vt-exam-clinical_justification" class="text-sm font-semibold">Justificativa clínica</label>
+                    <textarea id="vt-exam-clinical_justification" name="clinical_justification" maxlength="10000" rows="2" placeholder="Ex.: Investigação de sintomas ou acompanhamento clínico."
                         class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"></textarea>
                 </div>
 
@@ -166,7 +170,7 @@ document.addEventListener('DOMContentLoaded', function () {
         panel.hidden = create;
         button.textContent = create ? 'Voltar ao histórico' : 'Solicitar Exames';
     }
-    mode(false);
+    mode({{ $errors->hasAny(['priority','items','items.*','clinical_justification']) ? 'true' : 'false' }});
     button.addEventListener('click', () => mode(editor.hidden));
     rail?.addEventListener('click', e => {
         if (e.target.closest('.va-list button')) mode(false);

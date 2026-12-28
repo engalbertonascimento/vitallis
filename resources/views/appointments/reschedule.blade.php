@@ -65,10 +65,11 @@
 
         <form
             method="POST"
-            action="{{ route('appointments.reschedule.update', $appointment) }}"
+            data-vt-clinic="2" action="{{ route('appointments.reschedule.update', $appointment) }}"
             class="mt-5 space-y-5"
         >
             @csrf
+            @include('clinic.hours')
             @method('PATCH')
 
             <div>

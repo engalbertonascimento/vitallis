@@ -117,7 +117,10 @@ final class PharmacyAdjustmentsTest extends TestCase
         $this->assertStringNotContainsString('Gestão farmacêutica',$menu);
         $this->assertStringNotContainsString('Painel da farmácia',$menu);
         $this->assertStringNotContainsString('aria-disabled',$menu);
-        $this->assertSame(1,substr_count($menu,'<details'));
+        $this->assertSame(1,substr_count($menu,'data-vt-config-link'));
+        $this->assertStringContainsString('Cadastros auxiliares',$menu);
+        $this->assertStringNotContainsString('<span>Cadastros</span>',$menu);
+        $this->assertStringContainsString('href="'.route('pharmacy.catalog.index','principios-ativos').'"',$menu);
         $a=$this->actor('pharmacy-assistant',12);
         $this->select($a,'pharmacy-assistant');
         $this->assertFalse(Med::canEdit($a,Med::get($a,$id),'seguranca'));

@@ -10,7 +10,7 @@ final class FunctionalPermissionCatalog
         'schedules'=>'Grades de agenda','medical_records'=>'Prontuário','pharmacy'=>'Farmácia',
         'warehouse'=>'Almoxarifado','assets'=>'Patrimônio','users'=>'Usuários',
         'roles'=>'Funções e permissões','network'=>'Redes e unidades','specialties'=>'Cadastros auxiliares',
-        'reports'=>'Relatórios','audit'=>'Auditoria',
+        'reports'=>'Relatórios','audit'=>'Auditoria','clinic_cash'=>'Caixa da clínica',
     ];
     private const RECORD = [
         'summary'=>'Resumo clínico','nursing'=>'Acolhimento e sinais vitais','anamnesis'=>'Anamnese',
@@ -78,7 +78,7 @@ final class FunctionalPermissionCatalog
         // Apenas opções reservadas que ainda não possuem fluxo; desfecho/diagnósticos foram implementados depois.
         if(in_array($permission->slug,['medical_records.journey.network','medical_records.journey.networks'],true))return true;
         return str_starts_with($permission->name,'[Planejado]')
-            && !preg_match('/^medical_records\.(diagnoses|discharge)\./',$permission->slug);
+            && !preg_match('/^medical_records\.(diagnoses|discharge|documents)\./',$permission->slug);
     }
     public static function medicationSlug(string $tab,string $action): string
     {

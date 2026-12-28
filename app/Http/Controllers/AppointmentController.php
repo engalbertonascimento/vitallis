@@ -8,6 +8,7 @@ use App\Models\Schedule;
 use App\Models\Unit;
 use App\Models\Network;
 use App\Services\WorkContext;
+use App\Services\ClinicAgenda;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -247,11 +248,14 @@ public function index(Request $request): View
             $context->unit_id
         );
 
+        $origin = $request->filled('return_from')
+            ? ClinicAgenda::origin($request->user(),$context,$request->integer('return_from')) : null;
         return view(
             'appointments.create',
             compact(
                 'patients',
                 'schedules',
+                'origin',
                 'unit',
                 'context'
             )
@@ -274,6 +278,9 @@ public function index(Request $request): View
         }
 
         $validated = $request->validate([
+            'return_from'=>['nullable','integer','min:1'],
+            'walk_in'=>['nullable','boolean'],
+            'outside_hours'=>['nullable','boolean'],
             'patient_id' => [
                 'required',
                 'integer',
@@ -288,7 +295,7 @@ public function index(Request $request): View
 
             'date' => [
                 'required',
-                'date',
+                'date_format:Y-m-d',
                 'after_or_equal:today',
             ],
 
@@ -400,12 +407,12 @@ public function index(Request $request): View
 
         $scheduleStartsAt = Carbon::createFromFormat(
             'Y-m-d H:i:s',
-            $validated['date'].' '.$schedule->starts_at
+            $validated['date'].' '.substr($schedule->starts_at,0,5).':00'
         );
 
         $scheduleEndsAt = Carbon::createFromFormat(
             'Y-m-d H:i:s',
-            $validated['date'].' '.$schedule->ends_at
+            $validated['date'].' '.substr($schedule->ends_at,0,5).':00'
         );
 
         $endsAt = $startsAt
@@ -529,7 +536,15 @@ public function index(Request $request): View
                     ]);
                 }
 
-                Appointment::create([
+                $walk=!empty($validated['walk_in']);
+                $outside=ClinicAgenda::checkSlot($context->unit_id,$startsAt,$endsAt,$walk,!empty($validated['outside_hours']));
+                $originId=$validated['return_from']??null;
+                if($originId){
+                    $origin=ClinicAgenda::origin($user,$context,(int)$originId,true);
+                    if($walk || (int)$origin->patient_id!==(int)$patient->id)
+                        ClinicAgenda::fail('patient_id','Confira o paciente e a modalidade do retorno.');
+                }
+                $created=Appointment::create([
                     'network_id' =>
                         $context->network_id,
 
@@ -564,6 +579,10 @@ public function index(Request $request): View
                     'created_by_user_id' =>
                         $user->id,
                 ]);
+                if($walk || $outside || $originId){
+                    DB::table('clinic_bookings')->insert(['appointment_id'=>$created->id,'origin_id'=>$originId,
+                        'walk_in'=>$walk,'outside_hours'=>$outside,'author_id'=>$user->id,'created_at'=>now(),'updated_at'=>now()]);
+                }
             }
         );
 
@@ -661,6 +680,9 @@ public function checkin(
 
     DB::transaction(function () use ($appointment, $request, $context) {
         $locked = Appointment::query()->whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+        abort_unless((int)$locked->network_id===(int)$context->network_id && (int)$locked->unit_id===(int)$context->unit_id,403);
+        if(!$locked->starts_at->isToday())ClinicAgenda::fail('appointment','A chegada só pode ser registrada no dia da consulta.');
+        if($locked->getRawOriginal('starts_at')!==$appointment->getRawOriginal('starts_at'))ClinicAgenda::fail('appointment','O horário foi alterado. Atualize a agenda.');
         if (!in_array($locked->status, ['scheduled','confirmed'])) {
             throw ValidationException::withMessages(['appointment'=>'Chegada já registrada.']);
         }
@@ -706,7 +728,7 @@ public function noShow(
         );
     }
 
-    $appointment->update([
+    ClinicAgenda::transition($appointment,[
         'status' => 'no_show',
     ]);
 
@@ -789,6 +811,10 @@ public function start(
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            abort_unless((int)$lockedAppointment->network_id===(int)$context->network_id
+                && (int)$lockedAppointment->unit_id===(int)$context->unit_id
+                && (int)$lockedAppointment->patient_id===(int)$appointment->patient_id
+                && (int)$lockedAppointment->professional_user_id===(int)$appointment->professional_user_id,403);
             if ($lockedAppointment->status !== 'waiting') {
                 throw ValidationException::withMessages([
                     'appointment' =>
@@ -927,9 +953,10 @@ public function complete(
         );
     }
 
-    DB::transaction(
+    $review = DB::transaction(
         function () use (
             $appointment,
+            $request,
             $user,
             $context
         ) {
@@ -942,6 +969,10 @@ public function complete(
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            abort_unless((int)$lockedAppointment->network_id===(int)$context->network_id
+                && (int)$lockedAppointment->unit_id===(int)$context->unit_id
+                && (int)$lockedAppointment->patient_id===(int)$appointment->patient_id
+                && (int)$lockedAppointment->professional_user_id===(int)$appointment->professional_user_id,403);
             if ($lockedAppointment->status !== 'in_progress') {
                 throw ValidationException::withMessages([
                     'appointment' =>
@@ -966,6 +997,9 @@ public function complete(
                 ]);
             }
 
+            if(ClinicAgenda::drafts($lockedAppointment) && !$request->boolean('ack_drafts')){
+                return back()->with('clinic_draft_warning',$lockedAppointment->id);
+            }
             $completedAt = now();
             \App\Services\PatientMovement::close($lockedAppointment,$user->id,$completedAt);
 
@@ -1038,6 +1072,7 @@ public function complete(
         }
     );
 
+    if ($review instanceof RedirectResponse) return $review;
     return back()->with(
         'success',
         'Atendimento finalizado com sucesso.'
@@ -1068,7 +1103,7 @@ public function confirm(
         );
     }
 
-    $appointment->update([
+    ClinicAgenda::transition($appointment,[
         'status' => 'confirmed',
         'confirmed_at' => now(),
     ]);
@@ -1094,17 +1129,17 @@ public function cancel(
         || $appointment->network_id !== $context->network_id
         || $appointment->unit_id !== $context->unit_id
     ) {
-        abort(403, 'Este agendamento nÃ£o pertence Ã  unidade atual.');
+        abort(403, 'Este agendamento não pertence à unidade atual.');
     }
 
     if (! in_array($appointment->status, ['scheduled', 'confirmed'])) {
         return back()->with(
             'error',
-            'Este agendamento nÃ£o pode mais ser cancelado.'
+            'Este agendamento não pode mais ser cancelado.'
         );
     }
 
-    $appointment->update([
+    ClinicAgenda::transition($appointment,[
         'status' => 'cancelled',
         'cancelled_at' => now(),
         'cancelled_by_user_id' => $request->user()->id,
@@ -1131,11 +1166,11 @@ public function reschedule(
         || $appointment->network_id !== $context->network_id
         || $appointment->unit_id !== $context->unit_id
     ) {
-        abort(403, 'Este agendamento nÃ£o pertence Ã  unidade atual.');
+        abort(403, 'Este agendamento não pertence à unidade atual.');
     }
 
     if (! in_array($appointment->status, ['scheduled', 'confirmed'])) {
-        abort(422, 'Este agendamento nÃ£o pode ser reagendado.');
+        abort(422, 'Este agendamento não pode ser reagendado.');
     }
 
     $appointment->load([
@@ -1179,13 +1214,13 @@ public function updateSchedule(
         || $appointment->network_id !== $context->network_id
         || $appointment->unit_id !== $context->unit_id
     ) {
-        abort(403, 'Este agendamento nÃ£o pertence Ã  unidade atual.');
+        abort(403, 'Este agendamento não pertence à unidade atual.');
     }
 
     if (! in_array($appointment->status, ['scheduled', 'confirmed'])) {
         return back()->with(
             'error',
-            'Este agendamento nÃ£o pode ser reagendado.'
+            'Este agendamento não pode ser reagendado.'
         );
     }
 
@@ -1197,7 +1232,7 @@ public function updateSchedule(
         ],
         'date' => [
             'required',
-            'date',
+            'date_format:Y-m-d',
             'after_or_equal:today',
         ],
         'time' => [
@@ -1220,7 +1255,7 @@ public function updateSchedule(
 
     if ($date->dayOfWeek !== (int) $schedule->weekday) {
         throw ValidationException::withMessages([
-            'date' => 'A grade selecionada nÃ£o possui atendimento neste dia.',
+            'date' => 'A grade selecionada não possui atendimento neste dia.',
         ]);
     }
 
@@ -1232,7 +1267,7 @@ public function updateSchedule(
         )
     ) {
         throw ValidationException::withMessages([
-            'date' => 'A data estÃ¡ fora da validade desta grade.',
+            'date' => 'A data está fora da validade desta grade.',
         ]);
     }
 
@@ -1243,12 +1278,12 @@ public function updateSchedule(
 
     $scheduleStartsAt = Carbon::createFromFormat(
         'Y-m-d H:i:s',
-        $validated['date'].' '.$schedule->starts_at
+        $validated['date'].' '.substr($schedule->starts_at,0,5).':00'
     );
 
     $scheduleEndsAt = Carbon::createFromFormat(
         'Y-m-d H:i:s',
-        $validated['date'].' '.$schedule->ends_at
+        $validated['date'].' '.substr($schedule->ends_at,0,5).':00'
     );
 
     $endsAt = $startsAt
@@ -1260,7 +1295,7 @@ public function updateSchedule(
         || $endsAt->gt($scheduleEndsAt)
     ) {
         throw ValidationException::withMessages([
-            'time' => 'O horÃ¡rio estÃ¡ fora da grade selecionada.',
+            'time' => 'O horário está fora da grade selecionada.',
         ]);
     }
 
@@ -1274,7 +1309,7 @@ public function updateSchedule(
         || $minutesFromStart % $schedule->slot_duration_minutes !== 0
     ) {
         throw ValidationException::withMessages([
-            'time' => 'O horÃ¡rio nÃ£o corresponde a um intervalo vÃ¡lido da grade.',
+            'time' => 'O horário não corresponde a um intervalo válido da grade.',
         ]);
     }
 
@@ -1282,7 +1317,8 @@ public function updateSchedule(
         $appointment,
         $schedule,
         $startsAt,
-        $endsAt
+        $endsAt,
+        $request
     ) {
         Schedule::query()
             ->whereKey($schedule->id)
@@ -1301,17 +1337,28 @@ public function updateSchedule(
 
         if ($appointmentsAtSlot >= $schedule->slot_capacity) {
             throw ValidationException::withMessages([
-                'time' => 'Este horÃ¡rio nÃ£o possui mais vagas disponÃ­veis.',
+                'time' => 'Este horário não possui mais vagas disponíveis.',
             ]);
         }
 
+        $fresh=Appointment::query()->whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+        if($fresh->status!==$appointment->status || $fresh->getRawOriginal('starts_at')!==$appointment->getRawOriginal('starts_at')
+            || $fresh->unit_id!==$appointment->unit_id || $fresh->patient_id!==$appointment->patient_id)
+            ClinicAgenda::fail('time','O agendamento foi alterado. Atualize a agenda.');
+        if(Appointment::query()->whereKeyNot($appointment->id)->where('patient_id',$appointment->patient_id)
+            ->where('schedule_id',$schedule->id)->where('starts_at',$startsAt)->whereNotIn('status',['cancelled','no_show'])->exists())
+            ClinicAgenda::fail('time','Este paciente já está agendado nesse horário.');
+        $walk=(bool)DB::table('clinic_bookings')->where('appointment_id',$appointment->id)->value('walk_in');
+        $outside=ClinicAgenda::checkSlot($appointment->unit_id,$startsAt,$endsAt,$walk,$request->boolean('outside_hours'));
+        if($outside)DB::table('clinic_bookings')->updateOrInsert(['appointment_id'=>$appointment->id],
+            ['outside_hours'=>true,'author_id'=>$request->user()->id,'updated_at'=>now()]);
         $appointment->update([
             'schedule_id' => $schedule->id,
             'professional_user_id' => $schedule->professional_user_id,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
 
-            // Reagendamento volta para pendente de confirmaÃ§Ã£o.
+            // Reagendamento volta para pendente de confirmação.
             'status' => 'scheduled',
             'confirmed_at' => null,
             'checked_in_at' => null,
