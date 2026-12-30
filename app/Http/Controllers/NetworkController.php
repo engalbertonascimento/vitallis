@@ -27,7 +27,7 @@ class NetworkController extends Controller
                 });
             })
             ->orderBy('name')
-            ->paginate(15)
+            ->paginate(5)
             ->withQueryString();
 
         return view('networks.index', compact('networks', 'search'));

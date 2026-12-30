@@ -1,0 +1,112 @@
+[
+  {
+    "id": "especialidades-acessar",
+    "title": "Acessar o cadastro de especialidades",
+    "description": "Como abrir o catálogo de especialidades em Demais Cadastros.",
+    "permissions": [
+      "specialties.view"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "especialidades-acessar.mp4",
+    "duration_ms": 16360,
+    "sha256": "95f45c1048158c450aa439e8e48505658591b17fe7608dd31a9537435f8e4f24",
+    "order": 30
+  },
+  {
+    "id": "especialidades-cadastrar",
+    "title": "Cadastrar uma especialidade",
+    "description": "Cadastrar nome, código e descrição, ou somente o nome obrigatório.",
+    "permissions": [
+      "specialties.view",
+      "specialties.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "especialidades-cadastrar.mp4",
+    "duration_ms": 53680,
+    "sha256": "eee68ac4b92807a745afffd0584403e7251e2942dce389b86b25b194a8558825",
+    "order": 31
+  },
+  {
+    "id": "especialidades-pesquisar",
+    "title": "Pesquisar especialidades",
+    "description": "Localizar uma especialidade existente pelo nome ou código.",
+    "permissions": [
+      "specialties.view"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "especialidades-pesquisar.mp4",
+    "duration_ms": 28000,
+    "sha256": "af13d5016d37060ab06ee2dcf331b7084b18a7839dfe34b46aa382b1a8807138",
+    "order": 32
+  },
+  {
+    "id": "especialidades-editar",
+    "title": "Editar uma especialidade",
+    "description": "Alterar a identificação e descrição de uma especialidade existente.",
+    "permissions": [
+      "specialties.view",
+      "specialties.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "especialidades-editar.mp4",
+    "duration_ms": 27720,
+    "sha256": "f8051ddfd15179bcd5ca1dcc7ccc0e7a4d711332663eb8634c7f8228ac1824ae",
+    "order": 33
+  },
+  {
+    "id": "especialidades-desativar",
+    "title": "Desativar uma especialidade",
+    "description": "Alterar a situação para inativa sem apagar o cadastro.",
+    "permissions": [
+      "specialties.view",
+      "specialties.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "especialidades-desativar.mp4",
+    "duration_ms": 30480,
+    "sha256": "31d63f1060745ef1b9b7119311a8e3187d74d721899b8de163849e904613a2cc",
+    "order": 34
+  },
+  {
+    "id": "especialidades-reativar",
+    "title": "Reativar uma especialidade",
+    "description": "Tornar ativa uma especialidade anteriormente desativada e retornar ao menu.",
+    "permissions": [
+      "specialties.view",
+      "specialties.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "especialidades-reativar.mp4",
+    "duration_ms": 33720,
+    "sha256": "84928f0f8a0be8591126c422110a2bf97b9daebb07b675058e78f9629145c6f8",
+    "order": 35
+  },
+  {
+    "id": "especialidades-completa",
+    "title": "Especialidades — aula completa",
+    "description": "A sequência completa de acesso, cadastro, pesquisa, edição e mudança de situação das especialidades.",
+    "permissions": [
+      "specialties.view",
+      "specialties.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "especialidades-completa.mp4",
+    "duration_ms": 189960,
+    "sha256": "0aa08a076c25e8a8cf21ffc23cee2a680d1738efb5550faf5121b39d570eb8ed",
+    "order": 36
+  }
+]

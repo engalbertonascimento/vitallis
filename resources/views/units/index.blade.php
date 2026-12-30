@@ -6,7 +6,7 @@
 
 @section('content')
 
-<div class="space-y-6">
+<div id="va-list" class="space-y-6">
 
     {{-- Cabeçalho --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -15,10 +15,6 @@
             <h1 class="text-2xl font-semibold text-slate-900">
                 Unidades
             </h1>
-
-            <p class="mt-1 text-sm text-slate-500">
-                Gerencie as unidades vinculadas às redes do Vitallis.
-            </p>
         </div>
 
         @if(auth()->user()->hasPermission('unit.manage'))
@@ -34,7 +30,7 @@
 
 
     {{-- Filtros --}}
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div class="va-search rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
 
         <form
             method="GET"
@@ -118,7 +114,7 @@
 
 
     {{-- Tabela --}}
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="va-table overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
         <div class="overflow-x-auto">
 
@@ -166,7 +162,10 @@
                             {{-- Unidade --}}
                             <td class="px-6 py-4">
 
-                                <p class="font-medium text-slate-900">
+                                <div class="va-identity">
+                                    <span class="va-initial" aria-hidden="true">{{ mb_strtoupper(mb_substr(preg_replace('/^\[DEMO\]\s*/i', '', $unit->name), 0, 1)) }}</span>
+                                    <div class="va-name">
+                                        <p class="font-medium text-slate-900">
                                     {{ $unit->name }}
                                 </p>
 
@@ -181,6 +180,8 @@
                                         {{ $unit->document }}
                                     </p>
                                 @endif
+                                    </div>
+                                </div>
 
                             </td>
 
@@ -357,19 +358,11 @@
 
         </div>
 
-
-        @if($units->hasPages())
-
-            <div class="border-t border-slate-200 px-6 py-4">
-
-                {{ $units->links() }}
-
-            </div>
-
-        @endif
+        @include('partials.administrative-list-pages', ['paginator' => $units, 'label' => 'unidades'])
 
     </div>
 
 </div>
 
+@include('partials.administrative-list-style')
 @endsection

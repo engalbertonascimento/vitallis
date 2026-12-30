@@ -1,0 +1,180 @@
+[
+  {
+    "id": "usuarios-acessar",
+    "title": "Acessar e pesquisar usuários",
+    "description": "Localizar usuários pelo nome ou e-mail, consultar a listagem e navegar pelas páginas.",
+    "permissions": [
+      "users.view"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-acessar.mp4",
+    "duration_ms": 25080,
+    "sha256": "96aecbe091be7e6c34e67940d606466b2d9577a61855d505c42d91d412ec35d3",
+    "order": 65
+  },
+  {
+    "id": "usuarios-dados-pessoais",
+    "title": "Preencher dados pessoais do usuário",
+    "description": "Iniciar um cadastro, preencher identificação e contato e conhecer as abas.",
+    "permissions": [
+      "users.view",
+      "users.create"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-dados-pessoais.mp4",
+    "duration_ms": 15920,
+    "sha256": "08294d6ba9c1ca88234d7ecdc78b44499ec25564b70162f125d2215e8063f0e5",
+    "order": 66
+  },
+  {
+    "id": "usuarios-vinculos",
+    "title": "Configurar vínculos de acesso",
+    "description": "Escolher funções, redes e unidades; compreender o contexto ativo do responsável pelo cadastro.",
+    "permissions": [
+      "users.view",
+      "users.create"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-vinculos.mp4",
+    "duration_ms": 37120,
+    "sha256": "8e27c1e1c239cd14023ef552d9ddfe5b9ddbd41f9748ead2d11a2415ad2daf58",
+    "order": 67
+  },
+  {
+    "id": "usuarios-registro-profissional",
+    "title": "Cadastrar registro profissional",
+    "description": "Informar conselho, número, UF, categoria, validade e situação.",
+    "permissions": [
+      "users.view",
+      "users.create"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-registro-profissional.mp4",
+    "duration_ms": 14560,
+    "sha256": "dee4a7f5de5fe9001bf9452f113749b19e387996966edf31c524404ea3740c26",
+    "order": 68
+  },
+  {
+    "id": "usuarios-especialidades",
+    "title": "Vincular especialidades médicas e unidades",
+    "description": "Informar especialidades, RQE e unidades de atuação sem atribuir novas permissões da função.",
+    "permissions": [
+      "users.view",
+      "users.create"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-especialidades.mp4",
+    "duration_ms": 38480,
+    "sha256": "4a1dd3a47f2ab258e9a27321e5b8e4cebe36e9ec619e616f2d2a1640b9bef716",
+    "order": 69
+  },
+  {
+    "id": "usuarios-contratos",
+    "title": "Cadastrar contratos profissionais",
+    "description": "Informar vínculo contratual, unidade, tipo, matrícula e cargo; identificar campos de contratação PJ.",
+    "permissions": [
+      "users.view",
+      "users.create"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-contratos.mp4",
+    "duration_ms": 23320,
+    "sha256": "e318bc4445f49f4c1a00e2ba1e534738301506459ba355ea9556f0959cf85d75",
+    "order": 70
+  },
+  {
+    "id": "usuarios-cadastrar-seguranca",
+    "title": "Concluir cadastro e definir senha inicial",
+    "description": "Escolher a geração automática ou manual e entregar a senha temporária de forma segura.",
+    "permissions": [
+      "users.view",
+      "users.create"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-cadastrar-seguranca.mp4",
+    "duration_ms": 21720,
+    "sha256": "2f9d4b38f74d9f98cd7d7ea7d0f304965902bccb9ad5c4b581ef35f7b65e2cf6",
+    "order": 71
+  },
+  {
+    "id": "usuarios-editar",
+    "title": "Editar usuário e revisar vínculos",
+    "description": "Consultar vínculos existentes, editar dados, remover um vínculo e salvar.",
+    "permissions": [
+      "users.view",
+      "users.update"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-editar.mp4",
+    "duration_ms": 40160,
+    "sha256": "9ce4873e20e5b6baf698d5d79e76dd6fc0606bfe917aa870bdddb893bbbf092e",
+    "order": 72
+  },
+  {
+    "id": "usuarios-status",
+    "title": "Desativar e reativar usuário",
+    "description": "Controlar a situação da conta sem excluir os dados e vínculos.",
+    "permissions": [
+      "users.view",
+      "users.update"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-status.mp4",
+    "duration_ms": 35360,
+    "sha256": "7a2fcba2b5243c9faf98f87dc16b9beb4b77637e925b5d864e6f7cf55015fa6f",
+    "order": 73
+  },
+  {
+    "id": "usuarios-redefinir-senha",
+    "title": "Redefinir a senha de um usuário",
+    "description": "Acessar Segurança, informar o motivo e gerar nova senha temporária.",
+    "permissions": [
+      "users.view",
+      "users.update",
+      "users.password.reset"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-redefinir-senha.mp4",
+    "duration_ms": 40200,
+    "sha256": "65c614f8c8f0d1f7b9be62c5346b9a92d46ca1e1d5abb70d1ddb74658830b889",
+    "order": 74
+  },
+  {
+    "id": "usuarios-completa",
+    "title": "Cadastro e gerenciamento de usuários — aula completa",
+    "description": "Dados pessoais, vínculos, registros profissionais, especialidades, contratos, segurança, edição e situação.",
+    "permissions": [
+      "users.view",
+      "users.create",
+      "users.update",
+      "users.password.reset"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "usuarios-completa.mp4",
+    "duration_ms": 291920,
+    "sha256": "93c09ecc521160d4d2273a290c265a67a1f2b3f1f17ee6d306ce7ddda26f1d92",
+    "order": 75
+  }
+]

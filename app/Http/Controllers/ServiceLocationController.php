@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Network;
 use App\Models\ServiceLocation;
 use App\Models\Unit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Services\WorkContext;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -33,23 +34,14 @@ class ServiceLocationController extends Controller
      */
     public function index(Request $request): View
     {
-        $context = $this->activeContext($request);
-
-        if (! $context) {
-            abort(
-                403,
-                'Selecione uma unidade de trabalho para acessar os locais de atendimento.'
-            );
-        }
-
-        $unit = Unit::query()
-            ->with('network')
-            ->whereKey($context->unit_id)
-            ->where(
-                'network_id',
-                $context->network_id
-            )
-            ->firstOrFail();
+        $global = $this->isGlobal($request);
+        $unit = $this->selectedUnit($request, false);
+        $networkId = $global ? $this->selectionId($request, 'network_id') : $unit->network_id;
+        $networks = $global ? Network::query()->where('active', true)->orderBy('name')->get() : collect();
+        $units = $global && $networkId
+            ? Unit::query()->where('active', true)->where('network_id', $networkId)->orderBy('name')->get()
+            : collect();
+        $scope = $this->scopeParameters($request, $unit);
 
         $search = trim(
             (string) $request->get('search')
@@ -61,10 +53,8 @@ class ServiceLocationController extends Controller
 
         $locations = ServiceLocation::query()
             ->with('parent')
-            ->where(
-                'unit_id',
-                $unit->id
-            )
+            ->where('unit_id', $unit?->id)
+            ->when(!$unit, fn ($query) => $query->whereRaw('1 = 0'))
             ->when(
                 $search !== '',
                 function ($query) use ($search) {
@@ -100,7 +90,7 @@ class ServiceLocationController extends Controller
             ->orderBy('parent_id')
             ->orderBy('type')
             ->orderBy('name')
-            ->paginate(30)
+            ->paginate(5)
             ->withQueryString();
 
         return view(
@@ -108,6 +98,11 @@ class ServiceLocationController extends Controller
             [
                 'unit' => $unit,
                 'locations' => $locations,
+                'global' => $global,
+                'networkId' => $networkId,
+                'networks' => $networks,
+                'units' => $units,
+                'scope' => $scope,
                 'types' => self::LOCATION_TYPES,
                 'search' => $search,
                 'type' => $type,
@@ -120,23 +115,7 @@ class ServiceLocationController extends Controller
      */
     public function create(Request $request): View
     {
-        $context = $this->activeContext($request);
-
-        if (! $context) {
-            abort(
-                403,
-                'Selecione uma unidade de trabalho antes de cadastrar um local.'
-            );
-        }
-
-        $unit = Unit::query()
-            ->with('network')
-            ->whereKey($context->unit_id)
-            ->where(
-                'network_id',
-                $context->network_id
-            )
-            ->firstOrFail();
+        $unit = $this->selectedUnit($request);
 
         /*
          * Um local só pode ter como pai outro local
@@ -163,6 +142,7 @@ class ServiceLocationController extends Controller
             [
                 'unit' => $unit,
                 'parents' => $parents,
+                'scope' => $this->scopeParameters($request, $unit),
                 'types' => self::LOCATION_TYPES,
             ]
         );
@@ -174,23 +154,7 @@ class ServiceLocationController extends Controller
     public function store(
         Request $request
     ): RedirectResponse {
-        $context = $this->activeContext($request);
-
-        if (! $context) {
-            abort(
-                403,
-                'Selecione uma unidade de trabalho antes de cadastrar um local.'
-            );
-        }
-
-        $unit = Unit::query()
-            ->whereKey($context->unit_id)
-            ->where(
-                'network_id',
-                $context->network_id
-            )
-            ->where('active', true)
-            ->firstOrFail();
+        $unit = $this->selectedUnit($request);
 
         $validated = $request->validate([
             'parent_id' => [
@@ -297,7 +261,7 @@ class ServiceLocationController extends Controller
         ]);
 
         return redirect()
-            ->route('service-locations.index')
+            ->route('service-locations.index', $this->scopeParameters($request, $unit))
             ->with(
                 'success',
                 'Local de atendimento cadastrado com sucesso.'
@@ -311,16 +275,7 @@ class ServiceLocationController extends Controller
         Request $request,
         ServiceLocation $serviceLocation
     ): View {
-        $this->authorizeLocationContext(
-            $request,
-            $serviceLocation
-        );
-
-        $unit = Unit::query()
-            ->with('network')
-            ->findOrFail(
-                $serviceLocation->unit_id
-            );
+        $unit = $this->authorizeLocationContext($request, $serviceLocation);
 
         /*
          * Impede selecionar o próprio registro como pai.
@@ -354,6 +309,7 @@ class ServiceLocationController extends Controller
 
                 'unit' => $unit,
                 'parents' => $parents,
+                'scope' => $this->scopeParameters($request, $unit),
                 'types' => self::LOCATION_TYPES,
             ]
         );
@@ -366,10 +322,7 @@ class ServiceLocationController extends Controller
         Request $request,
         ServiceLocation $serviceLocation
     ): RedirectResponse {
-        $this->authorizeLocationContext(
-            $request,
-            $serviceLocation
-        );
+        $unit = $this->authorizeLocationContext($request, $serviceLocation);
 
         $validated = $request->validate([
             'parent_id' => [
@@ -500,7 +453,7 @@ class ServiceLocationController extends Controller
         ]);
 
         return redirect()
-            ->route('service-locations.index')
+            ->route('service-locations.index', $this->scopeParameters($request, $unit))
             ->with(
                 'success',
                 'Local de atendimento atualizado com sucesso.'
@@ -514,10 +467,7 @@ class ServiceLocationController extends Controller
         Request $request,
         ServiceLocation $serviceLocation
     ): RedirectResponse {
-        $this->authorizeLocationContext(
-            $request,
-            $serviceLocation
-        );
+        $unit = $this->authorizeLocationContext($request, $serviceLocation);
 
         /*
          * Não desativa um pai enquanto possuir
@@ -530,7 +480,7 @@ class ServiceLocationController extends Controller
                 ->where('active', true)
                 ->exists()
         ) {
-            return back()->withErrors([
+            return redirect()->route('service-locations.index', $this->scopeParameters($request, $unit))->withErrors([
                 'location' =>
                     'Este local possui locais filhos ativos. Desative primeiro os níveis inferiores.',
             ]);
@@ -542,7 +492,7 @@ class ServiceLocationController extends Controller
         ]);
 
         return redirect()
-            ->route('service-locations.index')
+            ->route('service-locations.index', $this->scopeParameters($request, $unit))
             ->with(
                 'success',
                 $serviceLocation->active
@@ -558,27 +508,11 @@ class ServiceLocationController extends Controller
     private function authorizeLocationContext(
         Request $request,
         ServiceLocation $serviceLocation
-    ): void {
-        $context = $this->activeContext(
-            $request
-        );
-
-        if (! $context) {
-            abort(
-                403,
-                'Selecione uma unidade de trabalho.'
-            );
-        }
-
-        if (
-            (int) $serviceLocation->unit_id
-            !== (int) $context->unit_id
-        ) {
-            abort(
-                403,
-                'Este local pertence a outra unidade.'
-            );
-        }
+    ): Unit {
+        $unit = $this->selectedUnit($request);
+        abort_unless((int) $serviceLocation->unit_id === (int) $unit->id, 403,
+            'Este local pertence a outra unidade.');
+        return $unit;
     }
 
     /**
@@ -617,51 +551,60 @@ class ServiceLocationController extends Controller
         return false;
     }
 
-    /**
-     * Resolve a rede/unidade ativa.
-     */
-    private function activeContext(
-        Request $request
-    ): ?object {
-        $networkId = $request
-            ->session()
-            ->get('active_network_id');
+    private function isGlobal(Request $request): bool
+    {
+        $work = WorkContext::current($request->user());
+        return $work && $work->slug === 'vitallis-admin'
+            && $work->network_id === 0 && $work->unit_id === 0;
+    }
 
-        $unitId = $request
-            ->session()
-            ->get('active_unit_id');
-
-        if ($networkId && $unitId) {
-            return (object) [
-                'network_id' =>
-                    (int) $networkId,
-
-                'unit_id' =>
-                    (int) $unitId,
-            ];
-        }
-
-        $context = DB::table('user_contexts')
-            ->where(
-                'user_id',
-                $request->user()->id
-            )
-            ->first();
-
-        if (
-            ! $context
-            || ! $context->network_id
-            || ! $context->unit_id
-        ) {
+    private function selectionId(Request $request, string $key): ?int
+    {
+        // Query explícita, nunca parâmetros do formulário ou unidade persistida.
+        $value = $request->query($key);
+        if ($value === null || $value === '') {
             return null;
         }
+        abort_unless(is_string($value) && preg_match('/^[1-9][0-9]*$/D', $value)
+            && filter_var($value, FILTER_VALIDATE_INT) !== false, 403, 'Seleção inválida.');
+        return (int) $value;
+    }
 
-        return (object) [
-            'network_id' =>
-                (int) $context->network_id,
+    private function selectedUnit(Request $request, bool $required = true): ?Unit
+    {
+        $work = WorkContext::current($request->user());
+        abort_unless($work !== null, 403, 'Selecione um contexto válido.');
+        $networkId = $this->selectionId($request, 'network_id');
+        $unitId = $this->selectionId($request, 'unit_id');
 
-            'unit_id' =>
-                (int) $context->unit_id,
-        ];
+        if ($this->isGlobal($request)) {
+            abort_if($unitId && !$networkId, 403, 'Selecione a rede da unidade.');
+            if ($networkId) {
+                abort_unless(Network::query()->whereKey($networkId)->where('active', true)->exists(),
+                    403, 'Rede indisponível.');
+            }
+            if (!$unitId) {
+                abort_if($required, 403, 'Selecione uma rede e uma unidade.');
+                return null;
+            }
+        } else {
+            abort_unless($work->network_id && $work->unit_id, 403, 'Selecione uma unidade de trabalho.');
+            abort_if(($networkId !== null && $networkId !== $work->network_id)
+                || ($unitId !== null && $unitId !== $work->unit_id), 403, 'Unidade fora do contexto ativo.');
+            $networkId = $work->network_id;
+            $unitId = $work->unit_id;
+        }
+
+        $unit = Unit::query()->with('network')->whereKey($unitId)
+            ->where('network_id', $networkId)->where('active', true)
+            ->whereHas('network', fn ($query) => $query->where('active', true))->first();
+        abort_unless($unit, 403, 'Unidade indisponível nesta rede.');
+        return $unit;
+    }
+
+    private function scopeParameters(Request $request, ?Unit $unit): array
+    {
+        return $this->isGlobal($request) && $unit
+            ? ['network_id' => $unit->network_id, 'unit_id' => $unit->id] : [];
     }
 }

@@ -13,8 +13,8 @@
     $inputClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100';
     $labelClass = 'mb-1.5 block text-sm font-medium text-slate-700';
 @endphp
-<div class="w-full space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+<div id="vitallis-user-registration" class="w-full">
+    <div class="vu-reg-heading flex flex-wrap items-center justify-between gap-3">
         <div>
             <a href="{{ route('users.index') }}" class="text-sm font-medium text-emerald-700 hover:text-emerald-800">← Voltar para usuários</a>
             <h1 class="mt-2 text-2xl font-semibold text-slate-900">{{ $editing ? $user->name : 'Cadastrar usuário' }}</h1>
@@ -25,6 +25,45 @@
     </div>
 
     <style>
+    /* vitallis-user-viewport-v1: a página não rola; somente o painel ativo pode rolar. */
+    #vitallis-user-registration .vu-reg-heading{margin-bottom:12px}
+    #vitallis-user-form [hidden]{display:none!important}
+    #vitallis-user-form [role=tab][aria-selected=true]{background:#ecfdf5;color:#047857}
+    #vitallis-user-form [role=tabpanel]{min-width:0}
+    #vitallis-user-form [role=tabpanel] input:not([type=hidden]),#vitallis-user-form [role=tabpanel] select,#vitallis-user-form [role=tabpanel] textarea{min-width:0;max-width:100%;box-sizing:border-box}
+    #vitallis-user-form [role=tabpanel] textarea{min-height:55px;resize:vertical}
+    #reset-dialog{max-height:90dvh;overflow:auto}
+    @media(min-width:760px) and (min-height:440px){
+        body>.min-h-screen:has(> main #vitallis-user-registration){height:100dvh;min-height:0}
+        main:has(#vitallis-user-registration){height:100%;min-height:0;display:flex;flex-direction:column}
+        main:has(#vitallis-user-registration)>:not(div:has(> #vitallis-user-registration)){flex-shrink:0}
+        main>div:has(> #vitallis-user-registration){display:flex;flex:1 1 0;min-height:0;min-width:0;padding-top:18px;padding-bottom:18px}
+        #vitallis-user-registration{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0}
+        #vitallis-user-registration .vu-reg-heading{flex:none}
+        #vitallis-user-registration .vu-reg-heading h1{margin-top:4px}
+        #vitallis-user-form{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;min-width:0}
+        #vitallis-user-form>[role=tablist],#vitallis-user-form>.vu-reg-actions{flex:none;position:static}
+        #vitallis-user-form>[role=tablist]{padding-block:6px}
+        #vitallis-user-form>.vu-reg-actions{padding-block:10px}
+        #vitallis-user-form>[role=tabpanel]{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 18px;scroll-padding:8px}
+        #vitallis-user-form [role=tabpanel] [aria-invalid=true]{scroll-margin:8px}
+        #vitallis-user-form #panel-personal>div{gap:10px 14px}
+        #vitallis-user-form #panel-personal label{margin-bottom:4px;line-height:18px}
+        #vitallis-user-form #panel-personal input{height:38px;padding-block:7px;font-size:14px;line-height:20px}
+        #vitallis-user-form #panel-professional :is(input:not([type=hidden]),select),#vitallis-user-form #panel-contracts :is(input:not([type=hidden]),select){padding-block:7px}
+        #vitallis-user-form #panel-professional label,#vitallis-user-form #panel-contracts label{margin-bottom:4px}
+    }
+    @media(min-width:1100px) and (min-height:440px){
+        #vitallis-user-form #panel-personal>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+    }
+    @media(min-width:760px) and (min-height:440px) and (max-height:650px){
+        main>div:has(> #vitallis-user-registration){padding-block:10px}
+        #vitallis-user-registration .vu-reg-heading{margin-bottom:8px}
+        #vitallis-user-form>[role=tabpanel]{padding:10px 14px}
+        #vitallis-user-form #panel-personal>div{gap:7px 12px}
+        #vitallis-user-form #panel-personal input{height:34px;padding-block:5px}
+        #vitallis-user-form>.vu-reg-actions{padding-block:7px}
+    }
     .vit-notice{position:fixed;z-index:9999;right:1rem;top:1rem;width:min(26rem,calc(100vw - 2rem));border:1px solid #fca5a5;border-radius:12px;display:flex;gap:12px;align-items:center;padding:14px 16px;background:#fff1f2;color:#991b1b;box-shadow:0 6px 22px #0002;font-size:14px}
     .vit-notice button{margin-left:auto;font-size:22px;padding:0 6px}
     .vit-hint{display:block;color:#b91c1c;font-size:13px;margin-top:5px}
@@ -178,7 +217,7 @@
                 @endif
             @endif
         </section>
-        <div class="sticky bottom-0 z-10 flex flex-wrap justify-end gap-3 rounded-b-xl border-t border-slate-200 bg-slate-50 p-3">
+        <div class="vu-reg-actions sticky bottom-0 z-10 flex flex-wrap justify-end gap-3 rounded-b-xl border-t border-slate-200 bg-slate-50 p-3">
             <a href="{{ route('users.index') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700">Cancelar</a>
             <button type="submit" class="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">{{ $editing ? 'Salvar alterações' : 'Cadastrar usuário' }}</button>
         </div>

@@ -1,0 +1,112 @@
+[
+  {
+    "id": "unidades-acessar",
+    "title": "Acessar o cadastro de unidades",
+    "description": "Como abrir a lista de unidades e consultar os registros do contexto autorizado.",
+    "permissions": [
+      "unit.view"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "unidades-acessar.mp4",
+    "duration_ms": 13280,
+    "sha256": "d2e781fa7b5c2cc2fa92ab391f620f9fc218ff4cf583c976426049d2a19f77bf",
+    "order": 20
+  },
+  {
+    "id": "unidades-cadastrar",
+    "title": "Cadastrar uma unidade",
+    "description": "Cadastrar identificação, contato e endereço, vinculando a unidade a uma rede autorizada.",
+    "permissions": [
+      "unit.view",
+      "unit.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "unidades-cadastrar.mp4",
+    "duration_ms": 133520,
+    "sha256": "00df0378a7be2a185af4725faa0c4297e92ab5499b91fa4d7057d4aa169c1367",
+    "order": 21
+  },
+  {
+    "id": "unidades-pesquisar",
+    "title": "Pesquisar e filtrar unidades",
+    "description": "Localizar unidades por dados cadastrais e filtrar pela rede.",
+    "permissions": [
+      "unit.view"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "unidades-pesquisar.mp4",
+    "duration_ms": 35320,
+    "sha256": "5af9c2d59bd4583712df046d50b193058048ccea38ffb7e0335e949238fe6af2",
+    "order": 22
+  },
+  {
+    "id": "unidades-editar",
+    "title": "Editar uma unidade",
+    "description": "Alterar os dados de identificação, contato e endereço de uma unidade existente.",
+    "permissions": [
+      "unit.view",
+      "unit.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "unidades-editar.mp4",
+    "duration_ms": 39720,
+    "sha256": "6dceddd0671453db8f122ced2e20d82603a242fbea504fdfa552a99f5b2559af",
+    "order": 23
+  },
+  {
+    "id": "unidades-desativar",
+    "title": "Desativar uma unidade",
+    "description": "Alterar a situação da unidade para inativa, sem apagar o cadastro.",
+    "permissions": [
+      "unit.view",
+      "unit.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "unidades-desativar.mp4",
+    "duration_ms": 8720,
+    "sha256": "9b33f0fdea863cd1e304449085d6a1f5fa1abc4a6cf448e1b7ff6562fc288925",
+    "order": 24
+  },
+  {
+    "id": "unidades-reativar",
+    "title": "Reativar uma unidade",
+    "description": "Tornar ativa uma unidade anteriormente desativada.",
+    "permissions": [
+      "unit.view",
+      "unit.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "unidades-reativar.mp4",
+    "duration_ms": 12920,
+    "sha256": "9cb856ef8669b4bbe2726955f348667805ec3f94e4f04f58f6e775da35795f67",
+    "order": 25
+  },
+  {
+    "id": "unidades-completa",
+    "title": "Unidades — aula completa",
+    "description": "A sequência completa de consulta, cadastro, pesquisa, edição e mudança de situação das unidades.",
+    "permissions": [
+      "unit.view",
+      "unit.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "any",
+    "file": "unidades-completa.mp4",
+    "duration_ms": 243480,
+    "sha256": "141621e92e2310fe2549566b88b77dd23e7cd82c9ce0f146cab046123f92beae",
+    "order": 26
+  }
+]

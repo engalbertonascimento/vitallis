@@ -310,8 +310,16 @@ aside[data-vt-lateral]>nav>div:first-child.border-t{margin-top:0!important;paddi
 @endif
 </nav>
 
-    <div class="border-t border-emerald-700 p-4">
-        <div class="mb-3 px-3">
+    <div data-help-footer class="border-t border-emerald-700 p-4">
+    @if(\Illuminate\Support\Facades\Route::has('help-center.index'))
+        <a data-help-fixed href="{{ route('help-center.index') }}"
+           @if(request()->routeIs('help-center.*')) aria-current="page" @endif
+           class="mb-3 flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition {{ request()->routeIs('help-center.*') ? 'bg-emerald-700 font-medium text-white' : 'text-emerald-50 hover:bg-emerald-700' }}">
+            <span aria-hidden="true" style="display:inline-grid;place-items:center;width:18px;height:18px;flex:none;border:1.5px solid currentColor;border-radius:50%;font-weight:600;font-size:12px">?</span>
+            Central de Ajuda
+        </a>
+    @endif
+        <div class="mb-3 px-3 border-t border-emerald-700 pt-3">
             <p class="truncate text-sm font-medium text-white">
                 {{ $user->name }}
             </p>

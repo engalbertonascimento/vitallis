@@ -1013,3 +1013,12 @@ Route::middleware(['auth','permission:patients.view','permission:medical_records
         Route::post('/clinica/pacientes/{patient}/documentos','issue')->middleware('permission:medical_records.documents.create')->name('clinic.issue');
         Route::get('/clinica/pacientes/{patient}/documentos/{document}','printDocument')->whereNumber('document')->name('clinic.print');
     });
+
+// Central de Ajuda: a autorização de cada aula ocorre no servidor.
+Route::middleware('auth')->group(function () {
+    Route::get('/central-de-ajuda', [\App\Http\Controllers\HelpCenterController::class, 'index'])
+        ->name('help-center.index');
+    Route::get('/central-de-ajuda/video/{lesson}', [\App\Http\Controllers\HelpCenterController::class, 'video'])
+        ->where('lesson', '[a-z0-9][a-z0-9-]{0,95}')
+        ->name('help-center.video');
+});

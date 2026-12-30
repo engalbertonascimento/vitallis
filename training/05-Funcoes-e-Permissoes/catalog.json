@@ -1,0 +1,210 @@
+[
+  {
+    "id": "funcoes-acessar",
+    "title": "Consultar a central de funções e permissões",
+    "description": "Selecionar rede, unidade, função, módulo, funcionalidade e pesquisar qualquer permissão sem gravar alterações.",
+    "permissions": [
+      "roles.view"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-acessar.mp4",
+    "duration_ms": 45400,
+    "sha256": "06878ac8a979cf40a7aa32ea28d4ddc2d91a3a565beeeb10a1e5108a9a85fb4a",
+    "order": 50
+  },
+  {
+    "id": "funcoes-cadastrar-global",
+    "title": "Criar uma função global",
+    "description": "Cadastrar nome, identificador, descrição, escopo global e permissões iniciais.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-cadastrar-global.mp4",
+    "duration_ms": 48200,
+    "sha256": "dcb22305be3834718ea4d532ada14afdd0d3f10fae5b640ca25e31298207b995",
+    "order": 51
+  },
+  {
+    "id": "funcoes-cadastrar-rede",
+    "title": "Criar uma função por rede",
+    "description": "Selecionar uma rede e utilizar uma função compatível como modelo durante a criação.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-cadastrar-rede.mp4",
+    "duration_ms": 39600,
+    "sha256": "53ca9fe2552d2b173173f79e914eca82a771b68ecc92dc54399c63cd23c5b93e",
+    "order": 52
+  },
+  {
+    "id": "funcoes-cadastrar-unidade",
+    "title": "Criar uma função de unidade",
+    "description": "Criar uma função restrita à unidade e revisar as abas do formulário.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-cadastrar-unidade.mp4",
+    "duration_ms": 31600,
+    "sha256": "73733463ca650a0dc2247160775e0b3456329f51f2e1363ef11b3de17a669d7c",
+    "order": 53
+  },
+  {
+    "id": "funcoes-padrao",
+    "title": "Configurar permissões padrão de uma função",
+    "description": "Editar o padrão da função, pesquisar, limpar filtros e salvar com confirmação.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-padrao.mp4",
+    "duration_ms": 32800,
+    "sha256": "ca9f6626507f08b808d231b4a45d0f8ca0fe8b9dec5668337fcd34a0fc8556fb",
+    "order": 54
+  },
+  {
+    "id": "funcoes-menu",
+    "title": "Permissões de acesso ao menu e aos cadastros",
+    "description": "Configurar opções do menu lateral por módulo e funcionalidade, distinguir consulta de ações como cadastrar.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-menu.mp4",
+    "duration_ms": 36720,
+    "sha256": "ddb9a7d2846b496c55b3f9c074faea1b6e3232c5df79258017b781beecb2ae97",
+    "order": 55
+  },
+  {
+    "id": "funcoes-prontuario",
+    "title": "Permissões de abas e ações do prontuário",
+    "description": "Configurar a visibilidade das abas reais do prontuário e distinguir consulta de registro ou emissão.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-prontuario.mp4",
+    "duration_ms": 75400,
+    "sha256": "3f7acb497119c399c89aa3bfb492140368f3d4bf7b1764f205e63906e65881dd",
+    "order": 56
+  },
+  {
+    "id": "funcoes-outros-modulos",
+    "title": "Permissões de farmácia, estoque e demais módulos",
+    "description": "Demonstrar acessos de Almoxarifado e Farmácia e permissões de ações, observando as regras da unidade.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-outros-modulos.mp4",
+    "duration_ms": 34920,
+    "sha256": "5e6fd7630fd6ab7a40c8d76d33fdbec97377fa56d6d60d61eee7eb9b320278db",
+    "order": 57
+  },
+  {
+    "id": "funcoes-excecoes-unidade",
+    "title": "Configurar exceções por unidade",
+    "description": "Herdar, Permitir, Negar, conferir acesso final e trocar a função no seletor direto.",
+    "permissions": [
+      "roles.view",
+      "unit_permissions.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-excecoes-unidade.mp4",
+    "duration_ms": 56680,
+    "sha256": "1bf75fc42c14695e10081ba0659ac90120aa6d14a71db9ead78a4e8c30619089",
+    "order": 58
+  },
+  {
+    "id": "funcoes-modelo",
+    "title": "Copiar permissões e revisar alterações",
+    "description": "Copiar modelo no padrão da função, rever permissões, confirmar ou descartar alterações.",
+    "permissions": [
+      "roles.view",
+      "roles.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-modelo.mp4",
+    "duration_ms": 33800,
+    "sha256": "13bb987bae46d2b371369f42ce1017ffa59e6ea2ccfe5c5c5e6a00c964fe6d63",
+    "order": 59
+  },
+  {
+    "id": "funcoes-modelo-unidade",
+    "title": "Usar modelo nas permissões desta unidade",
+    "description": "Copiar o resultado da função de origem na unidade e conferir as exceções antes do salvamento.",
+    "permissions": [
+      "roles.view",
+      "unit_permissions.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-modelo-unidade.mp4",
+    "duration_ms": 46200,
+    "sha256": "3ab3d3a834cc0cea08f9b28fc6733df30f584c267883e96447b1a459730078b1",
+    "order": 60
+  },
+  {
+    "id": "funcoes-tela-inicial",
+    "title": "Configurar a tela inicial de uma função",
+    "description": "Consultar páginas autorizadas, pesquisar, selecionar Agenda ou modo automático e salvar por função e unidade.",
+    "permissions": [
+      "roles.view",
+      "unit_permissions.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-tela-inicial.mp4",
+    "duration_ms": 25720,
+    "sha256": "a05b1fdd77ec607242550e61de40dd0425408219e72a4dbde838bd24786f2de8",
+    "order": 61
+  },
+  {
+    "id": "funcoes-completa",
+    "title": "Funções e permissões — aula completa",
+    "description": "Escopos, filtros de módulos e funcionalidades, permissões de menu e prontuário, padrão, unidade, modelos, descarte e tela inicial.",
+    "permissions": [
+      "roles.view",
+      "roles.manage",
+      "unit_permissions.manage"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "funcoes-completa.mp4",
+    "duration_ms": 507040,
+    "sha256": "66319156d691d17d11cb0cc02caf3e52a43c35195aab4a89c3fc0a6b53fa75b4",
+    "order": 62
+  }
+]

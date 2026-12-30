@@ -46,7 +46,7 @@ class UnitController extends Controller
                 });
             })
             ->orderBy('name')
-            ->paginate(15)
+            ->paginate(5)
             ->withQueryString();
 
         $networks = Network::query()

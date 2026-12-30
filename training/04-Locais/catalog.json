@@ -1,0 +1,128 @@
+[
+  {
+    "id": "locais-acessar",
+    "title": "Acessar locais de atendimento",
+    "description": "Abrir o catálogo em Demais Cadastros. No acesso global selecione rede e unidade; na função local use a unidade ativa.",
+    "permissions": [
+      "service_locations.view"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-acessar.mp4",
+    "duration_ms": 32320,
+    "sha256": "c3470942017e6d54cebd61c5b349f1919407c2ff995c258e66a5f45d32971ccf",
+    "order": 40
+  },
+  {
+    "id": "locais-cadastrar",
+    "title": "Cadastrar blocos e consultórios",
+    "description": "Criar um bloco no nível raiz e um consultório vinculado a ele, na unidade selecionada.",
+    "permissions": [
+      "service_locations.view",
+      "service_locations.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-cadastrar.mp4",
+    "duration_ms": 80760,
+    "sha256": "6771025a4f8c0375121ee2b5158db43bd958905730fb6a00ffae9e11f33dbd43",
+    "order": 41
+  },
+  {
+    "id": "locais-pesquisar",
+    "title": "Pesquisar locais de atendimento",
+    "description": "Localizar registros por nome, código e tipo dentro da unidade.",
+    "permissions": [
+      "service_locations.view"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-pesquisar.mp4",
+    "duration_ms": 36360,
+    "sha256": "5c9050a53f865c47cbfe016a5392237be67ff4870e7ff866365adf8b70dccdea",
+    "order": 42
+  },
+  {
+    "id": "locais-editar",
+    "title": "Editar um local de atendimento",
+    "description": "Alterar identificação e descrição preservando a hierarquia.",
+    "permissions": [
+      "service_locations.view",
+      "service_locations.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-editar.mp4",
+    "duration_ms": 28760,
+    "sha256": "64acbec21c02e01c765dad9d24e455cc9c0304df54c8e0e5e6aa86717f6a9b0e",
+    "order": 43
+  },
+  {
+    "id": "locais-desativar",
+    "title": "Desativar um local de atendimento",
+    "description": "Desativar o consultório sem apagar o cadastro.",
+    "permissions": [
+      "service_locations.view",
+      "service_locations.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-desativar.mp4",
+    "duration_ms": 7680,
+    "sha256": "76d57c328592a3317b36e59023574d696b9ce9a33865a448f64074c29b39e5d0",
+    "order": 44
+  },
+  {
+    "id": "locais-reativar",
+    "title": "Reativar um local de atendimento",
+    "description": "Reativar um consultório anteriormente desativado.",
+    "permissions": [
+      "service_locations.view",
+      "service_locations.manage"
+    ],
+    "scope": "any",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-reativar.mp4",
+    "duration_ms": 7120,
+    "sha256": "e3ed1e6f248de7384fad22564d8d51121f558d3a6cdfa0f74f5ac078bc6d78fd",
+    "order": 45
+  },
+  {
+    "id": "locais-outra-unidade",
+    "title": "Cadastrar locais em outra rede e unidade",
+    "description": "Exclusivo do administrador global: selecionar outra rede e unidade, cadastrar uma sala e conferir o isolamento dos locais.",
+    "permissions": [
+      "service_locations.view",
+      "service_locations.manage"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-outra-unidade.mp4",
+    "duration_ms": 85760,
+    "sha256": "3afbe49b8a8fe36e0588ae0ec4e2855b960f1e1accdd446ed258ffdc47f6757b",
+    "order": 46
+  },
+  {
+    "id": "locais-completa",
+    "title": "Locais de atendimento — aula completa",
+    "description": "Fluxo completo com seleção global de redes e unidades, hierarquia, pesquisa, edição e mudança de situação.",
+    "permissions": [
+      "service_locations.view",
+      "service_locations.manage"
+    ],
+    "scope": "global",
+    "category": "Administração",
+    "approved": true,
+    "file": "locais-completa.mp4",
+    "duration_ms": 278760,
+    "sha256": "ac004250e4c77ad361869d9d6d5c546ba7ed1fca27fff627543ffe8aad933c8d",
+    "order": 47
+  }
+]

@@ -1,0 +1,112 @@
+[
+  {
+    "id": "redes-acessar",
+    "title": "Acessar o cadastro de redes",
+    "description": "Como abrir a lista de redes do Vitallis.",
+    "permissions": [
+      "network.view"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "global",
+    "file": "redes-acessar.mp4",
+    "duration_ms": 14320,
+    "sha256": "963c1b484773b59cc5a8f596ee6baa5a721281116512ffe8ad19bb94b0aca137",
+    "order": 10
+  },
+  {
+    "id": "redes-cadastrar",
+    "title": "Cadastrar uma rede",
+    "description": "Criar uma rede com os dados de identificação e contato.",
+    "permissions": [
+      "network.view",
+      "network.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "global",
+    "file": "redes-cadastrar.mp4",
+    "duration_ms": 94360,
+    "sha256": "c94186cb75025d39de8c41b9a083728bec99f3382fb308ad39bcdb197cc3fd9d",
+    "order": 11
+  },
+  {
+    "id": "redes-pesquisar",
+    "title": "Pesquisar redes",
+    "description": "Encontrar redes por nome, razão social, documento ou e-mail.",
+    "permissions": [
+      "network.view"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "global",
+    "file": "redes-pesquisar.mp4",
+    "duration_ms": 24520,
+    "sha256": "979343c0190d8589ce46faedfe8004137680ddea5a6477cc0b4c2a52f935fa00",
+    "order": 12
+  },
+  {
+    "id": "redes-editar",
+    "title": "Editar uma rede",
+    "description": "Alterar os dados de um cadastro existente.",
+    "permissions": [
+      "network.view",
+      "network.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "global",
+    "file": "redes-editar.mp4",
+    "duration_ms": 51560,
+    "sha256": "5c1f7c2815ec177526e12a38efa6eff5e93cd89bfac7b78dfe9f95c3a5b68473",
+    "order": 13
+  },
+  {
+    "id": "redes-desativar",
+    "title": "Desativar uma rede",
+    "description": "Alterar a situação para inativa sem apagar o cadastro.",
+    "permissions": [
+      "network.view",
+      "network.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "global",
+    "file": "redes-desativar.mp4",
+    "duration_ms": 39920,
+    "sha256": "3441b3bd7e3298a0d0dfa75b9e2f0565acdfa94b9fc7a27fa1361e0ac5ccd053",
+    "order": 14
+  },
+  {
+    "id": "redes-reativar",
+    "title": "Reativar uma rede",
+    "description": "Tornar ativa uma rede anteriormente desativada.",
+    "permissions": [
+      "network.view",
+      "network.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "global",
+    "file": "redes-reativar.mp4",
+    "duration_ms": 61400,
+    "sha256": "5631391e56564c8094cac0e873a7a86c828b88f0ba95cd58cf2f68abe14a05d5",
+    "order": 15
+  },
+  {
+    "id": "redes-completa",
+    "title": "Redes — aula completa",
+    "description": "A sequência completa de consulta, cadastro, pesquisa, edição e alteração de situação.",
+    "permissions": [
+      "network.view",
+      "network.manage"
+    ],
+    "category": "Administração",
+    "approved": true,
+    "scope": "global",
+    "file": "redes-completa.mp4",
+    "duration_ms": 286080,
+    "sha256": "940707e6e9cd7922e911e6533bf9e4ac96c5e06e8b8938c75d9f131cca48c01c",
+    "order": 16
+  }
+]

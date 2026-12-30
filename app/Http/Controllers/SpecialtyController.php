@@ -46,7 +46,7 @@ class SpecialtyController extends Controller
                 }
             )
             ->orderBy('name')
-            ->paginate(20)
+            ->paginate(5)
             ->withQueryString();
 
         return view(
@@ -72,6 +72,11 @@ class SpecialtyController extends Controller
     public function store(
         Request $request
     ): RedirectResponse {
+        // A unicidade deve considerar o mesmo código normalizado que será gravado.
+        if (is_string($request->input('code'))) {
+            $request->merge(['code' => strtoupper(trim($request->input('code')))]);
+        }
+
         $validated = $request->validate([
             'name' => [
                 'required',
@@ -137,6 +142,11 @@ class SpecialtyController extends Controller
         Request $request,
         Specialty $specialty
     ): RedirectResponse {
+        // A unicidade deve considerar o mesmo código normalizado que será gravado.
+        if (is_string($request->input('code'))) {
+            $request->merge(['code' => strtoupper(trim($request->input('code')))]);
+        }
+
         $validated = $request->validate([
             'name' => [
                 'required',

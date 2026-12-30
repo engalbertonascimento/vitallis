@@ -6,7 +6,7 @@
 
 @section('content')
 
-<div class="space-y-6">
+<div id="va-list" class="space-y-6">
 
     {{-- Cabeçalho --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -15,10 +15,6 @@
             <h1 class="text-2xl font-semibold text-slate-900">
                 Redes
             </h1>
-
-            <p class="mt-1 text-sm text-slate-500">
-                Gerencie as organizações que utilizam a plataforma Vitallis.
-            </p>
         </div>
 
         @if(auth()->user()->hasPermission('network.manage'))
@@ -34,7 +30,7 @@
 
 
     {{-- Filtro --}}
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div class="va-search rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
 
         <form
             method="GET"
@@ -81,7 +77,7 @@
 
 
     {{-- Tabela --}}
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="va-table overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
         <div class="overflow-x-auto">
 
@@ -121,7 +117,10 @@
 
                             <td class="px-6 py-4">
 
-                                <p class="font-medium text-slate-900">
+                                <div class="va-identity">
+                                    <span class="va-initial" aria-hidden="true">{{ mb_strtoupper(mb_substr(preg_replace('/^\[DEMO\]\s*/i', '', $network->name), 0, 1)) }}</span>
+                                    <div class="va-name">
+                                        <p class="font-medium text-slate-900">
                                     {{ $network->name }}
                                 </p>
 
@@ -130,6 +129,8 @@
                                         {{ $network->legal_name }}
                                     </p>
                                 @endif
+                                    </div>
+                                </div>
 
                             </td>
 
@@ -272,20 +273,11 @@
 
         </div>
 
-
-        {{-- Paginação --}}
-        @if($networks->hasPages())
-
-            <div class="border-t border-slate-200 px-6 py-4">
-
-                {{ $networks->links() }}
-
-            </div>
-
-        @endif
+        @include('partials.administrative-list-pages', ['paginator' => $networks, 'label' => 'redes'])
 
     </div>
 
 </div>
 
+@include('partials.administrative-list-style')
 @endsection

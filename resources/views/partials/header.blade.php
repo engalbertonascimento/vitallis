@@ -107,6 +107,10 @@ html{scroll-padding-top:var(--vt-topo-altura,90px)}
                 <div class="vit-options">
                     <a id="vc-open" href="{{ route('context.index') }}" aria-haspopup="dialog" aria-controls="vc-dialog">Alterar contexto</a>
                     <a href="{{ route('password.change') }}">Alterar senha</a>
+                    @if(\Illuminate\Support\Facades\Route::has('help-center.index'))
+                        <style>@media(min-width:1024px){#vit-profile a.vh-mobile{display:none}}</style>
+                        <a class="vh-mobile" href="{{ route('help-center.index') }}">Central de Ajuda</a>
+                    @endif
                     <form method="POST" action="{{ route('logout') }}">
             @csrf
 
